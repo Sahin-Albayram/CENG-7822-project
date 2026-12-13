@@ -75,8 +75,11 @@ def hard_exit(code=0):
     sys.stderr.flush()
     if sys.platform == "win32":
         import ctypes
+        from ctypes import wintypes
 
-        k32 = ctypes.windll.kernel32
+        k32 = ctypes.WinDLL("kernel32")  # own handle: argtypes set here do not leak to other code
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
         k32.TerminateProcess(k32.GetCurrentProcess(), code)
     os._exit(code)
 
@@ -98,7 +101,7 @@ def peak_ram_gb():
 
         pmc = PMC()
         pmc.cb = ctypes.sizeof(PMC)
-        k32 = ctypes.windll.kernel32
+        k32 = ctypes.WinDLL("kernel32")  # own handle: argtypes set here do not leak to other code
         k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
         k32.GetCurrentProcess.restype = wintypes.HANDLE
         k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
