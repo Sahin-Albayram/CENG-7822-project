@@ -19,7 +19,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from drl2.networks import Actor, Critic, Encoder, IdentityEncoder
+from drl2.networks import Actor, AttnEncoder, Critic, Encoder, IdentityEncoder
 from drl2.utils import soft_update
 
 
@@ -28,8 +28,10 @@ def make_encoder(cfg, obs_shape):
         return IdentityEncoder(obs_shape)
     # The encoder sees image_size x image_size (CURL renders 100 and crops to 84 first).
     shape = (obs_shape[0], cfg["image_size"], cfg["image_size"])
-    return Encoder(shape, cfg["feature_dim"], cfg["num_conv_layers"], cfg["num_filters"],
-                   cfg["conv_grad"], cfg["conv_init"])
+    args = (shape, cfg["feature_dim"], cfg["num_conv_layers"], cfg["num_filters"], cfg["conv_grad"], cfg["conv_init"])
+    if cfg.get("encoder_type", "conv") == "attn":   # Phase 10 extension (configs/drq_attn.yaml)
+        return AttnEncoder(*args, attn_dim=cfg["attn_dim"], attn_heads=cfg["attn_heads"], patch=cfg["attn_patch"])
+    return Encoder(*args)
 
 
 class SACAgent:
@@ -187,10 +189,13 @@ def make_agent(cfg, obs_shape, action_shape, device):
     """Pick the agent class for cfg['method']. More methods are added phase by phase."""
     if cfg["method"] in ("state_sac", "pixel_sac"):
         return SACAgent(obs_shape, action_shape, cfg, device)
-    if cfg["method"] == "drq":
+    if cfg["method"] in ("drq", "drq_km1", "drq_attn"):
         from drl2.drq import DrQAgent  # local import: drq.py imports this module
         return DrQAgent(obs_shape, action_shape, cfg, device)
     if cfg["method"] == "curl":
         from drl2.curl import CURLAgent
         return CURLAgent(obs_shape, action_shape, cfg, device)
+    if cfg["method"] == "sac_ae":
+        from drl2.sac_ae import SACAEAgent
+        return SACAEAgent(obs_shape, action_shape, cfg, device)
     raise NotImplementedError(f"method {cfg['method']!r} not implemented yet")

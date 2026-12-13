@@ -33,7 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 METHODS = ["state_sac", "pixel_sac", "drq", "curl"]
 TASKS = ["cartpole-swingup", "walker-walk", "cheetah-run"]
 # Rough seconds per agent step (update + env), measured on machine A in Phases 2-5.
-SEC_PER_UPDATE = {"state_sac": 0.012, "pixel_sac": 0.065, "drq": 0.113, "curl": 0.105, "sac_ae": 0.08}
+SEC_PER_UPDATE = {"state_sac": 0.012, "pixel_sac": 0.065, "drq": 0.113, "curl": 0.105, "sac_ae": 0.08,
+                  "drq_km1": 0.07, "drq_attn": 0.16}  # the last three are guesses until measured
 
 
 def action_repeat(task):

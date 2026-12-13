@@ -1,0 +1,8 @@
+# Ablation (Phase 10): DrQ with K = M = 1, i.e. random shift only, no averaging of the target over
+# K views or of the critic loss over M views. This is RAD's "translate/shift" setting (Laskin et al.
+# 2020b). Compared with drq (K = M = 2) it isolates the effect of the averaging; compared with
+# pixel_sac it isolates the effect of the shift itself.
+obs_type: pixels
+pad: 4
+drq_K: 1
+drq_M: 1

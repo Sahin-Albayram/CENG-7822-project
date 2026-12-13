@@ -1,8 +1,9 @@
 # SAC-AE (Yarats et al. 2019): deterministic autoencoder on the critic encoder's latent.
 obs_type: pixels
 batch_size: 128               # [SAC-AE T4]; kept as published for this method (decided in Phase 8)
-decoder_lr: 1.0e-3            # "autoencoder learning rate" [SAC-AE T4]
+decoder_lr: 1.0e-3            # "autoencoder learning rate" [SAC-AE T4]; also the encoder's AE optimiser
 decoder_weight_decay: 1.0e-7  # lambda_theta [SAC-AE B.5]
 decoder_latent_lambda: 1.0e-6 # lambda_z [SAC-AE B.5]
-decoder_update_freq: 1        # not stated in SAC-AE; to check in Phase 8
-# Reconstruction target: 5-bit depth [SAC-AE B.6]; noise not stated (decide in Phase 8)
+decoder_update_freq: 1        # not stated in SAC-AE's tables; every step (decided in Phase 8)
+# Reconstruction target: 5-bit depth [SAC-AE B.6] plus uniform dequantisation noise as in Glow
+# (the noise is not stated in SAC-AE; decided in Phase 8, see drl2/sac_ae.py).

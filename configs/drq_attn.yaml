@@ -1,0 +1,10 @@
+# Extension (Phase 10, chosen by the user 2026-12-13): DrQ with a self-attention block between
+# the conv stack and the fc layer (drl2/networks.py AttnEncoder). Everything else as drq.yaml.
+obs_type: pixels
+pad: 4
+drq_K: 2
+drq_M: 2
+encoder_type: attn
+attn_dim: 64          # token size
+attn_heads: 4
+attn_patch: 3         # 3x3 stride-3 patch embedding: 35x35 conv map -> 11x11 = 121 tokens

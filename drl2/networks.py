@@ -64,6 +64,7 @@ class Encoder(nn.Module):
         self.convs = nn.ModuleList(
             [make_conv(conv_grad, c, num_filters, 3, stride=2)]
             + [make_conv(conv_grad, num_filters, num_filters, 3, stride=1) for _ in range(num_layers - 1)])
+        self.build_trunk_extra(obs_shape, num_filters, conv_grad)  # hook: AttnEncoder adds attention
         with torch.no_grad():  # flattened conv output size, e.g. 32 * 35 * 35 for 84x84 input
             n_flat = self.forward_conv(torch.zeros(1, *obs_shape)).shape[1]
         self.fc = nn.Linear(n_flat, feature_dim)
@@ -72,11 +73,20 @@ class Encoder(nn.Module):
             conv_init_(conv, conv_init)
         weight_init(self.fc)
 
-    def forward_conv(self, obs):
+    def build_trunk_extra(self, obs_shape, num_filters, conv_grad):
+        """Subclass hook, called before the fc size is measured. The plain encoder adds nothing."""
+
+    def conv_features(self, obs):
+        """Conv stack output as a (B, C, H, W) map."""
         h = obs
         for conv in self.convs:
             h = F.relu(conv(h))
-        return h.flatten(1)
+        return h
+
+    def forward_conv(self, obs):
+        """Everything before the fc layer, flattened. This is the shared part between actor and
+        critic, and where the actor's gradient is stopped."""
+        return self.conv_features(obs).flatten(1)
 
     def forward(self, obs, detach=False):
         h = self.forward_conv(obs)
@@ -93,6 +103,68 @@ class Encoder(nn.Module):
         for mine, theirs in zip(self.convs, source.convs):
             mine.weight = theirs.weight
             mine.bias = theirs.bias
+
+
+class AttnEncoder(Encoder):
+    """Encoder with one transformer-style self-attention block between the conv stack and the fc
+    layer (Phase 10 extension; relational / self-attention over conv features as in Zambaldi et al.
+    2019, "Deep reinforcement learning with relational inductive biases", and Vaswani et al. 2017).
+
+    conv stack (B, 32, 35, 35)
+      -> patch embedding: 3x3 conv, stride 3 -> (B, d, 11, 11) = 121 tokens of size d (default 64)
+      -> + learned positional embedding (attention itself is permutation-invariant, so without it
+           the block would not know where a token is)
+      -> x = x + MHSA(LN(x))            every token attends to every other token (4 heads)
+      -> x = x + MLP(LN(x))             per-token 2-layer MLP (d -> 2d -> d)
+      -> flatten (121*d) -> fc -> LayerNorm -> tanh (unchanged)
+
+    Why it might help: a conv only sees a local neighbourhood; the fc layer sees everything but has
+    to learn every spatial relation from scratch with ~400k weights per feature. Self-attention
+    lets e.g. the pole tip token look up the cart token directly, with weights that depend on the
+    image content, and the attention map shows where the encoder looks.
+
+    The whole trunk (convs, patch embedding, positional embedding, attention block) is shared
+    between actor and critic and trained only by the critic, like the convs of the plain encoder.
+    """
+
+    def __init__(self, obs_shape, feature_dim=50, num_layers=4, num_filters=32, conv_grad="native",
+                 conv_init="delta_orthogonal", attn_dim=64, attn_heads=4, patch=3):
+        self.attn_dim, self.attn_heads, self.patch = attn_dim, attn_heads, patch
+        self.keep_attn = False      # set True to store the last attention weights (visualisation)
+        self.last_attn = None
+        super().__init__(obs_shape, feature_dim, num_layers, num_filters, conv_grad, conv_init)
+        nn.init.orthogonal_(self.patch_embed.weight.data)
+        self.patch_embed.bias.data.fill_(0.0)
+        self.mlp.apply(weight_init)
+
+    def build_trunk_extra(self, obs_shape, num_filters, conv_grad):
+        d = self.attn_dim
+        with torch.no_grad():
+            side = self.conv_features(torch.zeros(1, *obs_shape)).shape[-1]
+        self.grid = (side - self.patch) // self.patch + 1                  # 35 -> 11
+        self.patch_embed = make_conv(conv_grad, num_filters, d, self.patch, stride=self.patch)
+        self.pos = nn.Parameter(torch.randn(1, self.grid * self.grid, d) * 0.02)
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.attn = nn.MultiheadAttention(d, self.attn_heads, batch_first=True)
+        self.mlp = nn.Sequential(nn.Linear(d, 2 * d), nn.ReLU(inplace=True), nn.Linear(2 * d, d))
+
+    def forward_conv(self, obs):
+        x = self.patch_embed(self.conv_features(obs))                       # (B, d, g, g)
+        x = x.flatten(2).transpose(1, 2) + self.pos                         # (B, g*g, d) tokens
+        q = self.ln1(x)
+        a, w = self.attn(q, q, q, need_weights=self.keep_attn, average_attn_weights=True)
+        if self.keep_attn:
+            self.last_attn = w.detach()                                     # (B, g*g, g*g), head-mean
+        x = x + a
+        x = x + self.mlp(self.ln2(x))
+        return x.flatten(1)
+
+    def copy_conv_weights_from(self, source):
+        """Tie the whole pre-fc trunk to `source` (same module / Parameter objects)."""
+        super().copy_conv_weights_from(source)
+        self.patch_embed = source.patch_embed
+        self.pos = source.pos
+        self.ln1, self.ln2, self.attn, self.mlp = source.ln1, source.ln2, source.attn, source.mlp
 
 
 class IdentityEncoder(nn.Module):

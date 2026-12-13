@@ -19,10 +19,13 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `drl2/envs.py` | written by AI agent | DMC wrappers; uses `dm_control` (external library) |
 | `drl2/buffer.py` | written by AI agent | single-frame pixel replay buffer |
 | `drl2/fastconv.py` | written by AI agent | conv weight gradient via unfold + bmm (ROCm speed workaround) |
-| `drl2/networks.py` | written by AI agent | MLP, identity encoder, tanh-Gaussian actor, twin-Q critic |
+| `drl2/networks.py` | written by AI agent | MLP, conv encoder, self-attention encoder (Phase 10), tanh-Gaussian actor, twin-Q critic |
 | `drl2/sac.py` | written by AI agent | SAC v2 losses, temperature, target updates |
 | `drl2/drq.py` | written by AI agent | DrQ update: K-view target average, M-view critic loss |
 | `drl2/curl.py` | written by AI agent | CURL: bilinear InfoNCE head, momentum key encoder, 100->84 crops |
+| `drl2/sac_ae.py` | written by AI agent | SAC-AE: decoder, 5-bit target, latent penalty, AE optimisers |
+| `configs/drq_km1.yaml`, `configs/drq_attn.yaml` | written by AI agent | Phase 10 ablation (K=M=1) and self-attention extension configs |
+| `scripts/run_phase8_10.ps1` | written by AI agent | queue for the Phase 8 / 10 runs |
 | `drl2/evaluate.py` | written by AI agent | deterministic eval, 256x256 video with return overlay |
 | `train.py` | written by AI agent | training loop |
 | `drl2/augment.py` | written by AI agent | DrQ random shift, CURL crops |
