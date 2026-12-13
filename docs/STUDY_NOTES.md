@@ -219,3 +219,38 @@ that a contrastive task is only as learnable as the views share content.
   final 780 is partly a lucky last evaluation (std 80). One seed; the grid will tell.
 - Speed 76 env steps/s alone (one extra encoder pass per update); peak RAM 1.64 GB.
 - Plot: `runs/phase5/curl_drq_pixel_cartpole.png`; video: `runs/phase5/curl_cartpole_seed1_100k.mp4`.
+
+## Phase 6: grid and analysis (started 2026-12-13)
+
+Launcher `scripts/run_grid.py`, results in `D:/drl2_runs/<method>/<task>/seed<k>/`, log in
+`D:/drl2_runs/grid_log.txt`. Progress: `python scripts/run_grid.py --status`.
+
+### Two parallel runs on one GPU: a trap
+The first launch ran two jobs at once. Each process held ~5 GB of VRAM (PyTorch's cache, plus the
+ROCm runtime and kernel workspaces), and with the desktop's own use the 16 GB card was full: 3.5 GB
+spilled into shared (system) memory and both runs dropped to ~3 env steps/s, about 6× slower than
+one job alone (17.5 env steps/s on walker DrQ). Since two jobs had only given ~8% more throughput
+when they fit, the grid now runs one job at a time. Lesson: on one GPU, parallel runs pay off only
+when the GPU is idle part of the time and memory is plentiful; check dedicated *and* shared GPU
+memory (Task Manager → Performance → GPU) before trusting a speed number.
+
+### Time budget
+Updates per run = 100k / action repeat: cartpole 12.5k, cheetah 25k, walker 50k. Walker therefore
+dominates: DrQ walker ≈ 1.6 h, the whole 36-run grid ≈ 20 h on machine A. Runs are ordered seed by
+seed, so a full seed-1 picture exists after ~7 h.
+
+### Aggregate metric: IQM with stratified bootstrap (Agarwal et al. 2021, "Deep RL at the edge of
+the statistical precipice")
+With 3 seeds × 3 tasks = 9 runs per method, a mean is easily pulled by one lucky or failed seed.
+The interquartile mean drops the lowest and highest 25% of the 9 normalised scores and averages the
+rest. Its uncertainty is estimated by resampling seeds *within each task* (stratified bootstrap) and
+taking the 2.5/97.5% quantiles. Scores are divided by 1000, the maximum DMC return, so tasks are
+comparable. With so few seeds, intervals will be wide; that is the honest answer.
+
+### Visualisations (report/figures, report/media)
+- `curves_<task>`, `curves_all`: mean over seeds, 95% bootstrap band, thin single-seed lines,
+  published 100k score as a diamond with error bar.
+- `compare_<task>_seed1`: all methods playing the same evaluation episode. On cartpole, pixel SAC
+  pushes the cart out of view in the first second; DrQ and CURL swing up within ~2.5 s.
+- `progress_<method>_<task>_seed1`: one method's checkpoints (0/20k/50k/100k) on the same episode.
+- `agent_view_<task>`: frame stack and motion difference, DrQ shifts, CURL crops.

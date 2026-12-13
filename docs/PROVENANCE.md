@@ -29,3 +29,10 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `tests/*.py` | written by AI agent | |
 | `scripts/smoke_test.py` | written by AI agent | Phase 0 environment check |
 | `scripts/benchmark.py` | written by AI agent | Phase 1 speed / RAM benchmark |
+| `scripts/run_grid.py` | written by AI agent | Phase 6 grid launcher (resumable, GPU check, watchdog) |
+| `analysis/common.py` | written by AI agent | run discovery, published scores, agent loading, frame grids |
+| `analysis/plots.py` | written by AI agent | learning curves with bootstrap CI bands |
+| `analysis/aggregate.py` | written by AI agent | 100k tables, IQM + stratified bootstrap, gap closed |
+| `analysis/compare_video.py` | written by AI agent | side-by-side method video + still grid |
+| `analysis/progress_montage.py` | written by AI agent | checkpoint montage video + still grid |
+| `analysis/agent_view.py` | written by AI agent | frame stack, DrQ shifts, CURL crops figure |

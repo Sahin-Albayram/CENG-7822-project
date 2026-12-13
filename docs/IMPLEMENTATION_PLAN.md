@@ -303,6 +303,10 @@ the budget are in env steps.** Evaluate at env step 0 and every 10k. Log train m
 - CSV logger appends rows, flushes every write (runs may be killed).
 
 ### 4.11 `scripts/run_grid.ps1`
+> **As built (Phase 6):** `scripts/run_grid.py` (Python instead of PowerShell: same behaviour on
+> both machines, plus a GPU-memory check for stray python processes, a stall watchdog and `--status`).
+> rliable is not imported (its `arch` dependency breaks with our pandas); `analysis/aggregate.py`
+> implements the same IQM + stratified bootstrap.
 Parameters: methods, tasks, seeds, `-Parallel N` (default 2), `-Steps`. Runs jobs N at a time
 with `Start-Process` / job objects, writes each job's stdout to `<run>/stdout.log`, skips runs whose
 `final.pt` exists (so the grid can be resumed).

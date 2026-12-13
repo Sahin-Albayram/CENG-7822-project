@@ -40,40 +40,57 @@ def _find_action_repeat(env):
     return env
 
 
-def evaluate(agent, env, episodes=10, video_path=None, video_size=256, max_fps=50):
-    """Run `episodes` deterministic episodes. Returns (mean_return, list_of_returns).
-    If video_path is set, the first episode is saved as an MP4."""
+def record_episode(agent, env, video_size=256, max_fps=50, overlay=True):
+    """One deterministic episode, rendered at video_size every `every` env steps.
+    Returns (frames, running_returns, total_return, fps). frames are HWC uint8; with overlay=True
+    the running return is drawn on each frame. Also used by analysis/compare_video.py."""
     agent.train(False)
-    returns = []
-    for ep in range(episodes):
-        record = video_path is not None and ep == 0
-        frames, running = [], [0.0]
-        repeat_env = _find_action_repeat(env)
-        if record:
-            dt = env.control_timestep()                          # seconds per env step
-            every = max(1, int(round((1.0 / dt) / max_fps)))    # subsample to <= max_fps
-            fps = 1.0 / (dt * every)
-            counter = [0]
+    repeat_env = _find_action_repeat(env)
+    dt = env.control_timestep()                          # seconds per env step
+    every = max(1, int(round((1.0 / dt) / max_fps)))    # subsample to <= max_fps
+    fps = 1.0 / (dt * every)
+    frames, rets, running, counter = [], [], [0.0], [0]
 
-            def grab(reward):
-                running[0] += reward
-                counter[0] += 1
-                if counter[0] % every == 0:
-                    f = env.physics.render(height=video_size, width=video_size, camera_id=0).copy()
-                    frames.append(draw_text(f, f"R:{running[0]:.0f}"))
+    def snap():
+        f = env.physics.render(height=video_size, width=video_size, camera_id=0).copy()
+        frames.append(draw_text(f, f"R:{running[0]:.0f}") if overlay else f)
+        rets.append(running[0])
 
-            repeat_env.inner_step_callback = grab
+    def grab(reward):
+        running[0] += reward
+        counter[0] += 1
+        if counter[0] % every == 0:
+            snap()
+
+    repeat_env.inner_step_callback = grab
+    try:
         obs, done, total = env.reset(), False, 0.0
-        if record:
-            frames.append(draw_text(env.physics.render(height=video_size, width=video_size, camera_id=0).copy(), "R:0"))
+        snap()
         while not done:
             obs, reward, done, _ = env.step(agent.act(obs, sample=False))
             total += reward
+    finally:
         repeat_env.inner_step_callback = None
-        returns.append(total)
-        if record:
+        agent.train(True)
+    return frames, rets, total, fps
+
+
+def evaluate(agent, env, episodes=10, video_path=None, video_size=256, max_fps=50):
+    """Run `episodes` deterministic episodes. Returns (mean_return, list_of_returns).
+    If video_path is set, the first episode is saved as an MP4."""
+    returns = []
+    for ep in range(episodes):
+        if video_path is not None and ep == 0:
             import imageio
 
+            frames, _, total, fps = record_episode(agent, env, video_size, max_fps)
             imageio.mimsave(video_path, frames, fps=fps, macro_block_size=1)
-    agent.train(True)
+        else:
+            agent.train(False)
+            obs, done, total = env.reset(), False, 0.0
+            while not done:
+                obs, reward, done, _ = env.step(agent.act(obs, sample=False))
+                total += reward
+            agent.train(True)
+        returns.append(total)
     return float(np.mean(returns)), returns
