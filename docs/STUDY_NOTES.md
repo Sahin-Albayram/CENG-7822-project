@@ -32,3 +32,48 @@ report results in env steps, so a "100k" budget means 100k/k agent steps and 100
 updates: cartpole gets only 12.5k updates, walker 50k. Larger k makes each decision matter more
 and the credit assignment horizon shorter, which is why PlaNet tuned k per task. All our logs and
 budgets are in env steps so they compare directly with the papers.
+
+## Phase 2: state SAC
+
+Code: `drl2/networks.py` (Actor, Critic), `drl2/sac.py` (losses). Equation numbers refer to SAC v2
+(Haarnoja et al. 2018b, arXiv:1812.05905).
+
+### The three SAC losses
+SAC maximises reward **plus entropy**: it wants high return while acting as randomly as it can
+afford. α (the temperature) sets the exchange rate between the two.
+
+1. **Critic** (`update_critic`). Q(o, a) should equal r + γ·V(o'), where the *soft* value
+   V(o') = Q(o', a') − α·log π(a'|o') with a' drawn fresh from the current policy. The target y
+   uses the slowly moving **target critic** and no gradient; the loss is the squared error of
+   each Q head to y. The −α·log π term is the entropy bonus: being unpredictable in o' is worth
+   something.
+2. **Actor** (`update_actor_and_alpha`). Sample ã from π(·|o) and minimise α·log π(ã|o) − Q(o, ã):
+   push the policy toward actions the critic rates highly, while the α·log π term rewards
+   spreading probability (high entropy). Only actor weights are stepped.
+3. **Temperature**. Minimise −log α · (log π + H_target). Its gradient is (entropy − H_target):
+   if the policy is less random than the target entropy (−|A|), α goes up and exploration is
+   rewarded more; if more random, α goes down. So we choose a target entropy instead of tuning α.
+
+### Why the minimum of two Q networks?
+The actor picks actions where Q is highest. If Q has random errors, the highest values are
+mostly the ones that are too high, and the target y then copies those errors forward: Q drifts
+upward (over-estimation). Training two independent critics and using min(Q1, Q2) in the target
+and in the actor loss cuts this bias, because both would have to over-estimate the same action.
+(Clipped double-Q, from TD3, Fujimoto et al. 2018.)
+
+### Why learn log α instead of α?
+α must stay positive. Optimising log α lets Adam take unconstrained steps; α = exp(log α) is
+always > 0, and steps are relative (a step changes α by a factor), which suits a quantity that
+can sensibly range from 1e-3 to 1.
+
+### Reparameterisation and the tanh log-prob correction
+To get a gradient of E[Q(o, a)] through a *sampled* action, write the sample as a deterministic
+function of the network outputs plus independent noise: u = μ + σ·ε, ε ~ N(0, I). Now
+∂u/∂μ = 1 and ∂u/∂σ = ε, so backprop flows through the sample into μ and σ (eq. 11).
+
+DMC needs actions in [−1, 1], so we use a = tanh(u). Squashing changes the density: values of u
+far from 0 are crushed together near ±1, so probability piles up there. The change-of-variables
+rule gives log π(a) = log N(u; μ, σ) − Σ log(1 − tanh(u)²). Without that correction log π
+is wrong, the entropy term rewards the wrong thing, and α is tuned against a false entropy.
+`tests/test_sac.py::test_tanh_log_prob_matches_change_of_variables` checks our formula against
+`torch.distributions`.
