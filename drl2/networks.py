@@ -1,6 +1,7 @@
 """Networks: MLP, encoders, actor (tanh-squashed Gaussian policy), twin-Q critic.
 
-Phase 2 has the state-input pieces. The pixel Encoder (conv stack) is added in Phase 3.
+Encoder (pixels): 4 conv layers (3x3, 32 filters, stride 2 then 1, ReLU) -> Linear -> LayerNorm
+-> tanh, 50-dim feature [SAC-AE B.2, DrQ B.2, CURL T3]. IdentityEncoder (state): no-op.
 
 Notation (SAC v2 = Haarnoja et al. 2018b, arXiv:1812.05905):
   o observation, h = encoder(o) feature, a action, pi(a|o) policy, Q(o, a) soft Q-function.
@@ -12,6 +13,9 @@ import math
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+
+from drl2.fastconv import make_conv
 
 
 def weight_init(m):
@@ -30,6 +34,65 @@ def mlp(in_dim, hidden_dim, out_dim, depth=2):
         d = hidden_dim
     layers.append(nn.Linear(d, out_dim))
     return nn.Sequential(*layers)
+
+
+def conv_init_(conv, kind="delta_orthogonal"):
+    """Delta-orthogonal init [SAC-AE B.4; Xiao et al. 2018]: all kernel taps zero except the centre,
+    which is an orthogonal matrix (scaled for ReLU). At init each conv then acts like an orthogonal
+    1x1 map, which keeps signal magnitudes stable through the stack. 'orthogonal' = DrQ B.2."""
+    if kind == "orthogonal":
+        nn.init.orthogonal_(conv.weight.data)
+    elif kind == "delta_orthogonal":
+        conv.weight.data.fill_(0.0)
+        mid = conv.weight.size(2) // 2
+        nn.init.orthogonal_(conv.weight.data[:, :, mid, mid], gain=nn.init.calculate_gain("relu"))
+    else:
+        raise ValueError(f"unknown conv_init {kind!r}")
+    conv.bias.data.fill_(0.0)
+
+
+class Encoder(nn.Module):
+    """Pixel encoder. Input: float images in [0, 1], shape (B, 3*frame_stack, H, W); the agent
+    divides by 255 once, on the GPU. Output: (B, feature_dim) in (-1, 1)."""
+
+    def __init__(self, obs_shape, feature_dim=50, num_layers=4, num_filters=32,
+                 conv_grad="native", conv_init="delta_orthogonal"):
+        super().__init__()
+        c = obs_shape[0]
+        self.feature_dim = feature_dim
+        # First conv halves the resolution (stride 2), the rest keep it (stride 1, no padding).
+        self.convs = nn.ModuleList(
+            [make_conv(conv_grad, c, num_filters, 3, stride=2)]
+            + [make_conv(conv_grad, num_filters, num_filters, 3, stride=1) for _ in range(num_layers - 1)])
+        with torch.no_grad():  # flattened conv output size, e.g. 32 * 35 * 35 for 84x84 input
+            n_flat = self.forward_conv(torch.zeros(1, *obs_shape)).shape[1]
+        self.fc = nn.Linear(n_flat, feature_dim)
+        self.ln = nn.LayerNorm(feature_dim)
+        for conv in self.convs:
+            conv_init_(conv, conv_init)
+        weight_init(self.fc)
+
+    def forward_conv(self, obs):
+        h = obs
+        for conv in self.convs:
+            h = F.relu(conv(h))
+        return h.flatten(1)
+
+    def forward(self, obs, detach=False):
+        h = self.forward_conv(obs)
+        if detach:
+            # Stop gradients at the conv output: the actor still trains its own fc + LayerNorm,
+            # but not the shared conv layers [SAC-AE B.2, DrQ B.2].
+            h = h.detach()
+        # LayerNorm then tanh: bounded, normalised 50-dim feature [SAC-AE B.2].
+        return torch.tanh(self.ln(self.fc(h)))
+
+    def copy_conv_weights_from(self, source):
+        """Tie conv weights: make this encoder use the SAME Parameter objects as `source`, so any
+        update to the critic's convs is seen by the actor at once [SAC-AE B.2, DrQ B.2]."""
+        for mine, theirs in zip(self.convs, source.convs):
+            mine.weight = theirs.weight
+            mine.bias = theirs.bias
 
 
 class IdentityEncoder(nn.Module):
@@ -59,7 +122,7 @@ class Actor(nn.Module):
         self.encoder = encoder
         self.log_std_min, self.log_std_max = log_std_min, log_std_max
         self.trunk = mlp(encoder.feature_dim, hidden_dim, 2 * action_dim)  # outputs [mu, log_std]
-        self.apply(weight_init)
+        self.trunk.apply(weight_init)  # the encoder initialises itself
 
     def forward(self, obs, compute_pi=True, detach_encoder=False):
         """Returns (mu, pi, log_pi, log_std); mu and pi are already tanh-squashed.
@@ -106,7 +169,8 @@ class Critic(nn.Module):
         self.encoder = encoder
         self.Q1 = mlp(encoder.feature_dim + action_dim, hidden_dim, 1)
         self.Q2 = mlp(encoder.feature_dim + action_dim, hidden_dim, 1)
-        self.apply(weight_init)
+        self.Q1.apply(weight_init)
+        self.Q2.apply(weight_init)
 
     def forward(self, obs, action, detach_encoder=False):
         h = self.encoder(obs, detach=detach_encoder)

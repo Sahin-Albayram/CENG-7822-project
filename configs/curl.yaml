@@ -1,6 +1,7 @@
 # CURL (Laskin, Srinivas & Abbeel 2020): InfoNCE between two random crops, momentum key encoder.
 obs_type: pixels
-batch_size: 512               # CURL (to verify)
-render_size: 100              # stored at 100x100; random 84 crop for training, center crop to act
+render_size: 100              # render 100x100, random 84 crop for training, center crop to act [CURL T3, sec. 4.3]
 image_size: 84
-curl_lr: 1.0e-3               # contrastive lr = encoder lr (to verify; CURL uses 2e-4 on cheetah)
+curl_lr: 1.0e-3               # "equal weight and learning rate" as the RL losses [CURL App. A]
+task_overrides:
+  cheetah-run: {lr: 2.0e-4, curl_lr: 2.0e-4}   # [CURL T3: lr 2e-4 for cheetah run]

@@ -1,6 +1,9 @@
 # Shared hyper-parameters for every method. Method yamls override only what differs.
-# Each value carries the paper it comes from. Status "to verify" means: not yet checked against
-# the cited appendix table; this must be done before Phase 3 (IMPLEMENTATION_PLAN.md section 3).
+# Verified 2026-12-13 against the appendix tables (read verbatim from the arXiv HTML versions):
+#   [SAC-AE] Yarats et al. 2019, arXiv:1910.01741v3, App. B (Table 3 action repeat, Table 4 hparams)
+#   [DrQ]    Kostrikov et al. 2020, arXiv:2004.13649v4, App. B (Table 2 action repeat, Table 3 hparams)
+#   [CURL]   Laskin et al. 2020, arXiv:2004.04136v4, App. A (Table 3)
+# Our deviations from the papers are marked DEVIATION, with the reason.
 # Written by AI agent (see docs/PROVENANCE.md).
 
 # --- run ---
@@ -13,41 +16,47 @@ device: auto                  # auto -> cuda if available (ROCm shows up as cuda
 
 # --- observations ---
 obs_type: pixels              # pixels | state
-image_size: 84                # SAC-AE / CURL / DrQ (to verify)
-render_size: 84               # size rendered by MuJoCo; CURL renders 100 and crops to 84
-frame_stack: 3                # SAC-AE / CURL / DrQ (to verify)
-action_repeat: null           # null -> taken from tasks.yaml (PlaNet setting)
+image_size: 84                # encoder input size: 84x84 RGB, camera 0 [SAC-AE B.6, DrQ B.5, CURL T3]
+render_size: 84               # size rendered by MuJoCo; CURL renders 100 and crops to 84 [CURL T3]
+frame_stack: 3                # [SAC-AE B.6, DrQ B.5, CURL T3]
+action_repeat: null           # null -> tasks.yaml: cartpole 8, walker 2, cheetah 4 [SAC-AE T3, DrQ T2, CURL T3]
 
 # --- replay ---
-replay_capacity: 100000       # transitions; DrQ, CURL (to verify)
-init_random_steps: 1000       # agent steps of uniform random actions before updates; DrQ (to verify)
+replay_capacity: 100000       # [DrQ T3, CURL T3]. SAC-AE T4 uses 1e6; irrelevant at 100k steps.
+init_random_steps: 1000       # "1000 seed observations using a random policy" [SAC-AE B.3, DrQ B.3, CURL T3].
+                              # Counted in agent steps here (papers do not say agent vs env steps).
 
 # --- SAC ---
-discount: 0.99                # all papers
-batch_size: 128               # SAC-AE uses 128 for pixel SAC; decision recorded in Phase 3 (to verify)
-lr: 1.0e-3                    # actor, critic, encoder; DrQ / CURL tables (to verify)
-critic_tau: 0.01              # Q-head soft-update rate; DrQ, CURL (to verify)
-encoder_tau: 0.05             # encoder soft-update rate; DrQ, CURL (to verify)
-critic_target_update_freq: 2  # agent steps; DrQ, CURL (to verify)
-actor_update_freq: 2          # agent steps; DrQ, CURL (to verify)
-init_temperature: 0.1         # DrQ, CURL (to verify)
-alpha_lr: 1.0e-4              # SAC-AE, CURL (to verify)
-alpha_beta1: 0.5              # Adam beta1 for alpha; SAC-AE, CURL (to verify)
-target_entropy: auto          # auto -> -|A|; SAC v2 (Haarnoja et al. 2018b, sec. 5)
-log_std_min: -10              # SAC-AE, DrQ (to verify)
+discount: 0.99                # [SAC-AE T4, DrQ T3, CURL T3]
+batch_size: 512               # [DrQ T3 main results, CURL T3]. SAC-AE T4 uses 128 (see pixel_sac.yaml).
+lr: 1.0e-3                    # actor, critic, encoder [SAC-AE T4, DrQ T3, CURL T3]; CURL cheetah 2e-4 (curl.yaml)
+                              # Adam betas (0.9, 0.999) = torch default [CURL T3; DrQ sec. 4 "default parameters"]
+critic_tau: 0.01              # Q-head soft-update rate [SAC-AE T4, DrQ T3, CURL T3 "Q function EMA"]
+encoder_tau: 0.05             # encoder soft-update rate [SAC-AE T4, CURL T3]; DrQ does not state it
+critic_target_update_freq: 2  # agent steps [SAC-AE T4, DrQ T3, CURL T3]
+actor_update_freq: 2          # agent steps [SAC-AE T4, DrQ T3]; CURL does not state it
+init_temperature: 0.1         # [SAC-AE T4, DrQ T3, CURL T3]
+alpha_lr: 1.0e-4              # [SAC-AE T4, CURL T3]
+alpha_beta1: 0.5              # Adam beta1 for alpha [SAC-AE T4, CURL T3]
+target_entropy: auto          # auto -> -|A| [SAC v2 sec. 5; DrQ App. A]
+log_std_min: -10              # [SAC-AE T4, DrQ T3]
 log_std_max: 2
-hidden_dim: 1024              # 2 hidden layers; DrQ, CURL (to verify)
+hidden_dim: 1024              # 3-layer MLPs = 2 hidden layers of 1024 [SAC-AE B.1, DrQ B.1, CURL T3]
 
 # --- encoder (pixel methods) ---
-num_conv_layers: 4            # SAC-AE: 4 conv, 32 filters, 3x3, stride 2,1,1,1 (to verify)
-num_filters: 32
+num_conv_layers: 4            # 3x3 kernels, stride 2 then 1, ReLU [DrQ B.2 "four convolutional layers", CURL T3]
+num_filters: 32               # [SAC-AE B.2, DrQ B.2, CURL T3]
+feature_dim: 50               # FC -> LayerNorm -> tanh, 50-dim [SAC-AE B.2, DrQ B.2, CURL T3]
+conv_init: delta_orthogonal   # [SAC-AE B.4]. DrQ B.2 says plain orthogonal for conv; we follow SAC-AE.
 conv_grad: unfold             # native | unfold: speed workaround for slow MIOpen weight grads (drl2/fastconv.py)
-feature_dim: 50               # then LayerNorm, then tanh; SAC-AE (to verify)
 
 # --- evaluation / logging ---
-eval_every: 10000             # env steps; DrQ, CURL (to verify)
-eval_episodes: 10
+eval_every: 10000             # env steps [SAC-AE B.3, DrQ B.3]; CURL does not state it
+eval_episodes: 10             # mean action, no sampling [SAC-AE B.3, DrQ B.3, CURL T3]
 log_every: 1000               # env steps
 save_video: final             # none | final | all  (evals that record an MP4 of the first episode)
 video_size: 256               # video is rendered separately at this size; the agent still sees image_size
 checkpoint_steps: [0, 20000, 50000, 100000]   # env steps at which ckpt_<step>.pt is saved (progress montage)
+
+# --- per-task overrides (method yamls may add entries) ---
+task_overrides: {}            # e.g. {cheetah-run: {lr: 2.0e-4}}

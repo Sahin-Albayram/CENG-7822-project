@@ -13,11 +13,18 @@ from drl2.utils import soft_update
 
 def test_config_layers():
     cfg = load_config("drq", ["task=walker-walk", "lr=3e-4"])
-    assert cfg["method"] == "drq" and cfg["batch_size"] == 512  # drq.yaml overrides base
+    assert cfg["method"] == "drq" and cfg["drq_K"] == 2  # drq.yaml adds its keys
     assert cfg["action_repeat"] == 2  # from tasks.yaml
     assert cfg["lr"] == 3e-4  # CLI override, parsed as a number
     assert load_config("curl")["render_size"] == 100
     assert load_config("state_sac")["obs_type"] == "state"
+
+
+def test_task_overrides():
+    assert load_config("curl", ["task=cheetah-run"])["lr"] == 2e-4      # CURL T3
+    assert load_config("curl", ["task=walker-walk"])["lr"] == 1e-3
+    assert load_config("curl", ["task=cheetah-run", "lr=5e-4"])["lr"] == 5e-4  # CLI wins
+    assert load_config("drq", ["task=cheetah-run"])["lr"] == 1e-3
 
 
 def test_config_rejects_unknown_key_and_method():

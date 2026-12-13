@@ -1,6 +1,5 @@
 # DrQ (Kostrikov et al. 2020): random shift; target averaged over K augs, loss over M augs.
 obs_type: pixels
-batch_size: 512               # DrQ (to verify)
-pad: 4                        # replicate padding, then random 84x84 crop
-drq_K: 2                      # augmentations averaged in the target
-drq_M: 2                      # augmentations averaged in the critic loss
+pad: 4                        # pad 4 by repeating boundary pixels, random 84 crop [DrQ sec. 3.1, App. E]
+drq_K: 2                      # augmentations averaged in the target [DrQ sec. 3.3, K=2]
+drq_M: 2                      # augmentations averaged in the critic loss [DrQ sec. 3.3, M=2]

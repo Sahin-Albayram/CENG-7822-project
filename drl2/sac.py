@@ -19,14 +19,17 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from drl2.networks import Actor, Critic, IdentityEncoder
+from drl2.networks import Actor, Critic, Encoder, IdentityEncoder
 from drl2.utils import soft_update
 
 
 def make_encoder(cfg, obs_shape):
     if cfg["obs_type"] == "state":
         return IdentityEncoder(obs_shape)
-    raise NotImplementedError("pixel Encoder arrives in Phase 3")
+    # The encoder sees image_size x image_size (CURL renders 100 and crops to 84 first).
+    shape = (obs_shape[0], cfg["image_size"], cfg["image_size"])
+    return Encoder(shape, cfg["feature_dim"], cfg["num_conv_layers"], cfg["num_filters"],
+                   cfg["conv_grad"], cfg["conv_init"])
 
 
 class SACAgent:
@@ -55,6 +58,8 @@ class SACAgent:
         te = cfg["target_entropy"]
         self.target_entropy = -float(action_dim) if te == "auto" else float(te)
 
+        # The actor's parameter list includes the tied conv weights, but they never receive actor
+        # gradients (detached), so actor_opt never changes them; only critic_opt does.
         self.actor_opt = torch.optim.Adam(self.actor.parameters(), lr=cfg["lr"])
         self.critic_opt = torch.optim.Adam(self.critic.parameters(), lr=cfg["lr"])
         self.alpha_opt = torch.optim.Adam([self.log_alpha], lr=cfg["alpha_lr"], betas=(cfg["alpha_beta1"], 0.999))

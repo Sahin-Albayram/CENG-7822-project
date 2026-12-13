@@ -50,12 +50,19 @@ def load_config(method, overrides=None):
     cfg.update(_read_yaml(method_file))
     cfg["method"] = method
 
-    if overrides:
-        if isinstance(overrides, (list, tuple)):
-            overrides = dict(parse_override(o) for o in overrides)
-        for key, value in overrides.items():
-            if key not in cfg:
-                raise KeyError(f"unknown config key {key!r}")
+    overrides = overrides or {}
+    if isinstance(overrides, (list, tuple)):
+        overrides = dict(parse_override(o) for o in overrides)
+    for key, value in overrides.items():
+        if key not in cfg:
+            raise KeyError(f"unknown config key {key!r}")
+        cfg[key] = value
+
+    # Per-task values from the method yaml (e.g. CURL's lr on cheetah). Command-line overrides win.
+    for key, value in (cfg.get("task_overrides") or {}).get(cfg["task"], {}).items():
+        if key not in cfg:
+            raise KeyError(f"task_overrides: unknown config key {key!r}")
+        if key not in overrides:
             cfg[key] = value
 
     # Action repeat comes from the task unless set explicitly.

@@ -136,3 +136,76 @@ def test_train_script_end_to_end(tmp_path):
         assert (run / f).exists(), f
     evals = (run / "eval.csv").read_text().strip().splitlines()
     assert [l.split(",")[0] for l in evals[1:]] == ["0", "400", "800"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Pixel SAC (Phase 3)
+PIX = (9, 84, 84)
+
+
+def make_pixel_agent(**over):
+    over = {"hidden_dim": 64, **over}
+    cfg = load_config("pixel_sac", [f"{k}={v}" for k, v in over.items()])
+    return SACAgent(PIX, ACT, cfg, torch.device("cpu"))
+
+
+def pixel_batch(n=8):
+    u8 = lambda: torch.randint(0, 256, (n, *PIX), dtype=torch.uint8)
+    return {"obs": u8(), "action": torch.rand(n, *ACT) * 2 - 1, "reward": torch.randn(n, 1),
+            "next_obs": u8(), "not_done": torch.ones(n, 1)}
+
+
+@pytest.mark.parametrize("conv_grad", ["native", "unfold"])
+def test_encoder_shapes_and_range(conv_grad):
+    from drl2.networks import Encoder
+    enc = Encoder(PIX, 50, 4, 32, conv_grad=conv_grad)
+    assert enc.fc.in_features == 32 * 35 * 35  # 84 -> 41 -> 39 -> 37 -> 35
+    z = enc(torch.rand(4, *PIX))
+    assert z.shape == (4, 50) and z.abs().max() <= 1
+
+
+def test_delta_orthogonal_init():
+    from drl2.networks import Encoder
+    enc = Encoder(PIX)
+    w = enc.convs[1].weight.data
+    assert w[:, :, 0, 0].abs().sum() == 0 and w[:, :, 1, 1].abs().sum() > 0  # only the centre tap
+
+
+def test_actor_and_critic_share_conv_weights():
+    agent = make_pixel_agent()
+    for a, c in zip(agent.actor.encoder.convs, agent.critic.encoder.convs):
+        assert a.weight is c.weight and a.bias is c.bias
+    assert agent.actor.encoder.fc.weight is not agent.critic.encoder.fc.weight  # fc stays separate
+    # The target critic has its own copy (not tied).
+    assert agent.critic_target.encoder.convs[0].weight is not agent.critic.encoder.convs[0].weight
+
+
+def test_actor_loss_gives_no_gradient_to_convs():
+    agent = make_pixel_agent()
+    obs = agent.preprocess(pixel_batch()["obs"])
+    for p in agent.critic.parameters():
+        p.grad = None
+    _, pi, log_pi, _ = agent.actor(obs, detach_encoder=True)
+    q1, q2 = agent.critic(obs, pi, detach_encoder=True)
+    (agent.alpha.detach() * log_pi - torch.min(q1, q2)).mean().backward()
+    for conv in agent.critic.encoder.convs:
+        assert conv.weight.grad is None
+    assert agent.actor.encoder.fc.weight.grad is not None  # the actor's own fc does train
+
+
+def test_pixel_update_trains_convs_through_critic_only():
+    agent = make_pixel_agent()
+    conv0 = agent.critic.encoder.convs[0].weight.detach().clone()
+    agent.update(pixel_batch(), step=1)  # critic only (actor_update_freq=2)
+    assert not torch.equal(conv0, agent.critic.encoder.convs[0].weight)
+    # Actor sees the new conv weights immediately (same Parameter).
+    assert torch.equal(agent.actor.encoder.convs[0].weight, agent.critic.encoder.convs[0].weight)
+    c0 = params(agent.critic.encoder.convs)
+    agent.update_actor_and_alpha(agent.preprocess(pixel_batch()["obs"]))
+    assert not changed(c0, agent.critic.encoder.convs)
+
+
+def test_pixel_act_from_uint8():
+    agent = make_pixel_agent()
+    a = agent.act(torch.randint(0, 256, PIX, dtype=torch.uint8).numpy(), sample=True)
+    assert a.shape == ACT and (abs(a) <= 1).all()

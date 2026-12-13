@@ -1,3 +1,6 @@
 # Pixel SAC: lower reference. Encoder trained by the critic loss only, no augmentation.
+# Uses base.yaml unchanged, including batch_size 512.
+# DEVIATION (decided 2026-12-13): SAC-AE's setup uses batch 128 [SAC-AE T4], and the papers do not
+# list separate pixel-SAC settings. We use 512 like DrQ and CURL so that pixel SAC and DrQ differ
+# ONLY in augmentation: the comparison then measures the augmentation, not the batch size.
 obs_type: pixels
-batch_size: 128               # as in the SAC-AE paper's pixel SAC baseline (to verify)
