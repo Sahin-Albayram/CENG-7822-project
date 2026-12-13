@@ -2,9 +2,23 @@
 
 Course rule: mark which code the students wrote and which came from elsewhere.
 
+No code is copied from the reference implementations (DrQ, CURL, SAC-AE). Their papers and
+appendix tables are read for hyper-parameters only; each value's source is noted in `configs/`.
+
 | File | Origin | Notes |
 | --- | --- | --- |
 | `docs/IMPLEMENTATION_PLAN.md` | written by AI agent with students | spec for the build |
+| `docs/STUDY_NOTES.md` | written by AI agent | answers to each phase's "Explain" questions |
+| `README.md` | written by AI agent | |
 | `requirements.txt` | written by AI agent | |
-| `.gitignore` | written by AI agent | |
+| `.gitignore`, `pytest.ini` | written by AI agent | |
+| `configs/*.yaml` | written by AI agent | values from the cited papers, not yet all verified (Phase 3) |
+| `drl2/config.py` | written by AI agent | config loading, run metadata |
+| `drl2/utils.py` | written by AI agent | seeding, soft update, timer |
+| `drl2/logger.py` | written by AI agent | CSV logger |
+| `drl2/envs.py` | written by AI agent | DMC wrappers; uses `dm_control` (external library) |
+| `drl2/buffer.py` | written by AI agent | single-frame pixel replay buffer |
+| `drl2/augment.py` | written by AI agent | DrQ random shift, CURL crops |
+| `tests/*.py` | written by AI agent | |
 | `scripts/smoke_test.py` | written by AI agent | Phase 0 environment check |
+| `scripts/benchmark.py` | written by AI agent | Phase 1 speed / RAM benchmark |
