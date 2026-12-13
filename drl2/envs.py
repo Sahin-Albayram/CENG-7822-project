@@ -65,6 +65,10 @@ class DMCEnv:
     def physics(self):
         return self._env.physics
 
+    def control_timestep(self):
+        """Seconds of simulated time per env step (one action)."""
+        return self._env.control_timestep()
+
     @staticmethod
     def _flatten(observation):
         return np.concatenate([np.asarray(v, dtype=np.float32).ravel() for v in observation.values()])
@@ -86,6 +90,7 @@ class ActionRepeat:
         self.env, self.k = env, k
         self.action_space = env.action_space
         self.observation_space = env.observation_space
+        self.inner_step_callback = None  # evaluate.py sets this to record every env step on video
 
     def __getattr__(self, name):
         return getattr(self.env, name)
@@ -98,6 +103,8 @@ class ActionRepeat:
         for _ in range(self.k):
             obs, reward, done, info = self.env.step(action)
             total += reward
+            if self.inner_step_callback is not None:
+                self.inner_step_callback(reward)
             if done:  # stop early: the episode is over
                 break
         return obs, total, done, info

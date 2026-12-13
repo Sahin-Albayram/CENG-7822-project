@@ -60,3 +60,22 @@ class Timer:
             torch.cuda.synchronize()
         self.elapsed = time.perf_counter() - self.start
         return False
+
+
+def hard_exit(code=0):
+    """End the process WITHOUT the normal interpreter/driver shutdown.
+
+    On machine A some processes that used the GPU (ROCm on Windows) hang forever at exit, spinning
+    one CPU core (seen 2026-12-13). Call this only after everything is saved and flushed: it skips
+    Python's cleanup (atexit, finalizers) and, on Windows, DLL unload, where the hang happens.
+    """
+    import sys
+
+    sys.stdout.flush()
+    sys.stderr.flush()
+    if sys.platform == "win32":
+        import ctypes
+
+        k32 = ctypes.windll.kernel32
+        k32.TerminateProcess(k32.GetCurrentProcess(), code)
+    os._exit(code)

@@ -19,6 +19,10 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `drl2/envs.py` | written by AI agent | DMC wrappers; uses `dm_control` (external library) |
 | `drl2/buffer.py` | written by AI agent | single-frame pixel replay buffer |
 | `drl2/fastconv.py` | written by AI agent | conv weight gradient via unfold + bmm (ROCm speed workaround) |
+| `drl2/networks.py` | written by AI agent | MLP, identity encoder, tanh-Gaussian actor, twin-Q critic |
+| `drl2/sac.py` | written by AI agent | SAC v2 losses, temperature, target updates |
+| `drl2/evaluate.py` | written by AI agent | deterministic eval, 256x256 video with return overlay |
+| `train.py` | written by AI agent | training loop |
 | `drl2/augment.py` | written by AI agent | DrQ random shift, CURL crops |
 | `tests/*.py` | written by AI agent | |
 | `scripts/smoke_test.py` | written by AI agent | Phase 0 environment check |
