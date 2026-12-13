@@ -29,7 +29,7 @@ from drl2.envs import make_env
 from drl2.evaluate import evaluate
 from drl2.logger import CSVLogger
 from drl2.sac import make_agent
-from drl2.utils import get_device, hard_exit, set_seed
+from drl2.utils import get_device, hard_exit, peak_ram_gb, set_seed
 
 
 def parse_args():
@@ -143,7 +143,8 @@ def train(cfg):
             eta = (cfg["steps"] - env_step_after) / max(fps, 1e-9)
             row = {"env_step": env_step_after, "episode": episode,
                    "ep_return": ep_returns[-1] if ep_returns else float("nan"),
-                   "env_steps_per_s": fps, "elapsed_s": now - start}
+                   "env_steps_per_s": fps, "elapsed_s": now - start, "peak_ram_gb": peak_ram_gb(),
+                   "gpu_peak_gb": torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else 0.0}
             for k in ("critic_loss", "actor_loss", "alpha_loss", "alpha", "entropy", "q_mean"):
                 vals = metrics.get(k)
                 row[k] = torch.stack(vals).mean().item() if vals else float("nan")
@@ -162,7 +163,8 @@ def train(cfg):
     agent.save(run_dir / "final.pt")
     train_log.close()
     eval_log.close()
-    (run_dir / "done.txt").write_text(f"finished in {fmt_time(time.perf_counter() - start)}\n")
+    (run_dir / "done.txt").write_text(f"finished in {fmt_time(time.perf_counter() - start)}, "
+                                      f"peak RAM {peak_ram_gb():.2f} GB\n")
     print(f"done: {run_dir}", flush=True)
 
 

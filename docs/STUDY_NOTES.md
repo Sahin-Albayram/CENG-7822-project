@@ -77,3 +77,48 @@ rule gives log π(a) = log N(u; μ, σ) − Σ log(1 − tanh(u)²). Without tha
 is wrong, the entropy term rewards the wrong thing, and α is tuned against a false entropy.
 `tests/test_sac.py::test_tanh_log_prob_matches_change_of_variables` checks our formula against
 `torch.distributions`.
+
+## Phase 3: pixel SAC
+
+Code: `drl2/networks.py` (`Encoder`, `conv_init_`, `copy_conv_weights_from`), `drl2/sac.py` (`make_encoder`).
+
+### Why does only the critic train the encoder?
+The encoder turns pixels into a 50-number summary. Its job is to keep whatever predicts
+**value**, and the critic loss is the only signal that measures value directly (a regression to
+the TD target). The actor's gradient is about which action looks best *under the current
+critic*; letting it also reshape the features means the actor can move the features so that its
+own actions look better, a moving target that SAC-AE found destabilising (sec. 6). So the actor
+and critic share the same conv weights (one set of features), but the actor's gradient is stopped
+at the conv output (`detach=True`). The actor still trains its own small fc + LayerNorm head on top.
+
+### What are LayerNorm + tanh on the latent for?
+After the conv stack, one linear layer maps ~39,000 numbers down to 50. LayerNorm rescales those
+50 to zero mean and unit variance per sample, so their size does not drift as the convs change;
+tanh then squashes them into (−1, 1). Together they keep the critic's and actor's inputs in a
+fixed, bounded range however the encoder evolves, which stops Q-values from exploding early in
+training [SAC-AE B.2]. It also makes the 50-dim feature comparable across time, which CURL's
+bilinear similarity and SAC-AE's latent penalty rely on.
+
+### Hyper-parameters: what the papers actually say (checked 2026-12-13)
+All values in `configs/base.yaml` now name their source table. Findings worth knowing:
+- The three papers agree on nearly everything: action repeat 8/2/4, lr 1e-3, τ_Q 0.01,
+  τ_enc 0.05, update frequencies 2, init α 0.1, α lr 1e-4 with β1 0.5, 1024 hidden units,
+  4 conv layers × 32 filters, 50-dim feature, eval every 10k env steps over 10 episodes.
+- **Batch size differs**: SAC-AE 128, DrQ and CURL 512. We use 512 for pixel SAC as well, so that
+  pixel SAC vs DrQ isolates the augmentation (a deliberate deviation, noted in `pixel_sac.yaml`).
+- **CURL uses lr 2e-4 on cheetah-run** only; handled by `task_overrides` in `curl.yaml`.
+- **Conv init**: SAC-AE says delta-orthogonal, DrQ says orthogonal. We follow SAC-AE.
+- "1000 seed observations" does not say agent or env steps; we use agent steps (8k env steps of
+  random play on cartpole).
+- Reference 100k scores (mean ± std over 10 seeds) for our gates:
+
+  | | cartpole-swingup | walker-walk | cheetah-run | source |
+  |---|---|---|---|---|
+  | State SAC | 835 ± 22 | 891 ± 82 | 616 ± 18 | CURL Table 1 |
+  | Pixel SAC | 419 ± 40 | 42 ± 12 | 197 ± 15 | CURL Table 1 |
+  | CURL | 582 ± 146 | 403 ± 24 | 299 ± 48 | CURL Table 1 |
+  | DrQ | 759 ± 92 | 612 ± 164 | 344 ± 67 | DrQ Table 1 |
+  | SAC-AE | 276 ± 38 | 395 ± 58 | 252 ± 173 | DrQ Table 1 |
+
+  DrQ's Table 1 reports its own SAC-state numbers (812 / 604 / 228), different from CURL's;
+  reported baselines vary between papers, which is why we run our own.

@@ -135,6 +135,9 @@ Values below are the commonly used DMC-100k settings. **The agent must verify ea
 the cited appendix table before Phase 3 and record the source next to it in `base.yaml`.**
 If a paper disagrees with this table, the paper wins; note the change in STUDY_NOTES.
 
+**Status (13 Dec): verified.** `configs/base.yaml` and the method yamls now cite the exact
+table for every value; deviations are marked DEVIATION. Summary in STUDY_NOTES, Phase 3.
+
 ### 3.1 Shared (all methods unless overridden)
 
 | Key | Value | Source to verify |
