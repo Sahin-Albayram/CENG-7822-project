@@ -41,6 +41,7 @@ hidden_dim: 1024              # 2 hidden layers; DrQ, CURL (to verify)
 # --- encoder (pixel methods) ---
 num_conv_layers: 4            # SAC-AE: 4 conv, 32 filters, 3x3, stride 2,1,1,1 (to verify)
 num_filters: 32
+conv_grad: unfold             # native | unfold: speed workaround for slow MIOpen weight grads (drl2/fastconv.py)
 feature_dim: 50               # then LayerNorm, then tanh; SAC-AE (to verify)
 
 # --- evaluation / logging ---

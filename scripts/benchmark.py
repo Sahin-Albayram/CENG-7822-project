@@ -93,18 +93,19 @@ def bench_sample(device):
     return {"ms_per_sample_512": t.elapsed * 1000 / 50}
 
 
-def bench_update(device, batch_size, n_updates=200):
+def bench_update(device, batch_size, conv_grad="native", n_updates=200):
     import torch
     import torch.nn as nn
     import torch.nn.functional as F
     from drl2.augment import random_shift
+    from drl2.fastconv import make_conv
     from drl2.utils import Timer
 
     # Stand-in networks with the sizes from IMPLEMENTATION_PLAN.md section 3.1.
     def encoder():
         return nn.Sequential(
-            nn.Conv2d(9, 32, 3, stride=2), nn.ReLU(), nn.Conv2d(32, 32, 3), nn.ReLU(),
-            nn.Conv2d(32, 32, 3), nn.ReLU(), nn.Conv2d(32, 32, 3), nn.ReLU(), nn.Flatten(),
+            make_conv(conv_grad, 9, 32, 3, stride=2), nn.ReLU(), make_conv(conv_grad, 32, 32, 3), nn.ReLU(),
+            make_conv(conv_grad, 32, 32, 3), nn.ReLU(), make_conv(conv_grad, 32, 32, 3), nn.ReLU(), nn.Flatten(),
             nn.Linear(32 * 35 * 35, 50), nn.LayerNorm(50), nn.Tanh())
 
     def q_head():
@@ -162,9 +163,9 @@ def bench_update(device, batch_size, n_updates=200):
     with Timer() as t:
         for i in range(n_updates):
             step(i)
-    out = {f"ms_per_update_b{batch_size}": t.elapsed * 1000 / n_updates}
+    out = {f"ms_per_update_b{batch_size}_{conv_grad}": t.elapsed * 1000 / n_updates}
     if torch.cuda.is_available():
-        out[f"gpu_peak_gb_b{batch_size}"] = torch.cuda.max_memory_allocated() / 1e9
+        out[f"gpu_peak_gb_b{batch_size}_{conv_grad}"] = torch.cuda.max_memory_allocated() / 1e9
     return out
 
 
@@ -176,8 +177,9 @@ def worker():
     res = {"device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"}
     res["env"] = bench_env()
     res.update(bench_sample(device))
-    res.update(bench_update(device, 512))
-    res.update(bench_update(device, 128))
+    for conv_grad in ("native", "unfold"):
+        res.update(bench_update(device, 512, conv_grad))
+        res.update(bench_update(device, 128, conv_grad))
     print("RESULT " + json.dumps(res), flush=True)
 
 
@@ -221,19 +223,20 @@ def summarise(n, results, wall, ram):
     for task in TASKS:
         ms = mean([r["env"][task]["ms_per_agent_step"] for r in results])
         print(f"  env {task:18s} {ms:7.2f} ms/agent step ({ms / TASKS[task]:.2f} ms/env step)")
-    for key in ("ms_per_sample_512", "ms_per_update_b512", "ms_per_update_b128"):
+    for key in ("ms_per_sample_512", "ms_per_update_b512_native", "ms_per_update_b128_native",
+                "ms_per_update_b512_unfold", "ms_per_update_b128_unfold"):
         print(f"  {key:22s} {mean([r[key] for r in results]):7.2f}")
-    for key in ("gpu_peak_gb_b512",):
+    for key in ("gpu_peak_gb_b512_native", "gpu_peak_gb_b512_unfold"):
         if key in results[0]:
             print(f"  {key:22s} {max(r[key] for r in results):7.2f} GB (per process)")
 
 
-def project(n, results):
+def project(n, results, conv_grad):
     """Hours for the 100k grid (36 runs: 4 methods x 3 tasks x 3 seeds), if this machine ran it all
     with n processes at once. A run = (100k / repeat) agent steps, each: env step + sample + update."""
     sample = mean([r["ms_per_sample_512"] for r in results])
-    upd512 = mean([r["ms_per_update_b512"] for r in results])
-    upd128 = mean([r["ms_per_update_b128"] for r in results])
+    upd512 = mean([r[f"ms_per_update_b512_{conv_grad}"] for r in results])
+    upd128 = mean([r[f"ms_per_update_b128_{conv_grad}"] for r in results])
     total_ms = 0.0
     for task, repeat in TASKS.items():
         env_ms = mean([r["env"][task]["ms_per_agent_step"] for r in results])
@@ -243,7 +246,7 @@ def project(n, results):
         total_ms += 3 * per_seed
     hours = total_ms / 1000 / 3600 / n  # n runs progress in parallel at the measured per-process speed
     eval_overhead = 1.1  # 10 eval episodes every 10k env steps, roughly +10%
-    print(f"  projected 100k grid (36 runs) on this machine alone: {hours * eval_overhead:.1f} h "
+    print(f"  projected 100k grid (36 runs), conv_grad={conv_grad}, this machine alone: {hours * eval_overhead:.1f} h "
           f"({hours * eval_overhead / 2:.1f} h if split evenly across two equal machines)")
 
 
@@ -258,7 +261,8 @@ def main():
     for n in args.copies:
         results, wall, ram = run_copies(n)
         summarise(n, results, wall, ram)
-        project(n, results)
+        for conv_grad in ("native", "unfold"):
+            project(n, results, conv_grad)
 
 
 if __name__ == "__main__":
