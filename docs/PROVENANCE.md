@@ -22,6 +22,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `drl2/networks.py` | written by AI agent | MLP, identity encoder, tanh-Gaussian actor, twin-Q critic |
 | `drl2/sac.py` | written by AI agent | SAC v2 losses, temperature, target updates |
 | `drl2/drq.py` | written by AI agent | DrQ update: K-view target average, M-view critic loss |
+| `drl2/curl.py` | written by AI agent | CURL: bilinear InfoNCE head, momentum key encoder, 100->84 crops |
 | `drl2/evaluate.py` | written by AI agent | deterministic eval, 256x256 video with return overlay |
 | `train.py` | written by AI agent | training loop |
 | `drl2/augment.py` | written by AI agent | DrQ random shift, CURL crops |

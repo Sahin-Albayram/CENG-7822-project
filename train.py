@@ -145,7 +145,7 @@ def train(cfg):
                    "ep_return": ep_returns[-1] if ep_returns else float("nan"),
                    "env_steps_per_s": fps, "elapsed_s": now - start, "peak_ram_gb": peak_ram_gb(),
                    "gpu_peak_gb": torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else 0.0}
-            for k in ("critic_loss", "actor_loss", "alpha_loss", "alpha", "entropy", "q_mean"):
+            for k in agent.metric_keys:
                 vals = metrics.get(k)
                 row[k] = torch.stack(vals).mean().item() if vals else float("nan")
             train_log.log(row)

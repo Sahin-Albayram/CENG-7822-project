@@ -168,3 +168,54 @@ there is no BatchNorm) and is faster on the GPU.
   report: check what DrQ's paper says about unaugmented SAC overfitting, and cite it if it fits.
 - Speed: DrQ 71 env steps/s vs pixel SAC b128 147 env steps/s while running side by side.
 - Plot: `runs/phase4/drq_vs_pixel_cartpole.png`; video: `runs/phase4/drq_cartpole_seed1_100k.mp4`.
+
+## Phase 5: CURL
+
+Code: `drl2/curl.py` (subclass of `SACAgent`). Config: `configs/curl.yaml` (render 100, crop 84).
+
+### What CURL adds to pixel SAC
+1. **Random crop 100 → 84** on every observation used in the update (the critic, the actor and
+   the TD target's next observation). This is an augmentation, like DrQ's ±4 px shift, but bigger
+   (up to 16 px). At act time the fixed centre window (pixels 8:92) is used, never a random one.
+2. **A contrastive loss on the encoder.** Two independent crops of the same observation are an
+   anchor and a positive. The anchor goes through the online encoder (the critic's), the positive
+   through the momentum encoder (the target critic's, an EMA with τ 0.05, no gradient).
+   Similarity is bilinear, `q^T W k`, with a learned 50×50 `W`. For a batch of B, row i of the
+   B×B logits has its positive on the diagonal and B−1 negatives (the other observations), and
+   the loss is cross-entropy with labels 0..B−1 (InfoNCE).
+
+### Why a momentum key encoder?
+If the keys came from the same encoder that is being trained, the targets of the matching task
+would change with every gradient step, and the encoder could also make the task trivial by moving
+queries and keys together. A slowly moving copy gives stable keys (MoCo's argument, adopted by
+CURL). We reuse the target critic's encoder, which already is such a copy.
+
+### Why subtract the row max from the logits?
+softmax(x) = softmax(x − c) for any constant c per row, so the loss is unchanged; it only stops
+exp() from overflowing when logits get large.
+
+### What to watch in the logs
+`curl_acc` (fraction of rows whose largest logit is the diagonal) starts near chance (1/512) and
+should rise quickly; `curl_loss` starts near log(512) ≈ 6.2.
+
+### Test note
+A first version of the "accuracy rises" test used crops of uniform uint8 noise and failed: the
+loss settled at log(B), meaning the network made all logits equal. Noise crops share no structure
+that the frozen random key encoder exposes, so there was nothing to match. With smooth images
+(random 4×4 images upsampled to 100×100), accuracy reaches 100% within 50 steps. The lesson is
+that a contrastive task is only as learnable as the views share content.
+
+### Gate 5 result (2026-12-13, cartpole-swingup, 100k env steps, seed 1)
+| run | eval return at 100k |
+|---|---|
+| CURL | **780 ± 80** (580 at 80k, 610 at 90k) |
+| DrQ | 836 ± 5 |
+| Pixel SAC (3 seeds) | 218 ± 20 |
+| CURL paper (Table 1) | 582 ± 146 |
+
+- Contrastive accuracy over 512-way matching (chance 0.002): 0.02 at 9k → 0.37 at 19k → 0.63 at
+  49k → 0.79 at 99k; loss 5.3 → 0.64. It rises steadily, as the gate requires.
+- CURL sits at ~300 for 20-50k (like pixel SAC), then climbs; it was still rising at 100k, so the
+  final 780 is partly a lucky last evaluation (std 80). One seed; the grid will tell.
+- Speed 76 env steps/s alone (one extra encoder pass per update); peak RAM 1.64 GB.
+- Plot: `runs/phase5/curl_drq_pixel_cartpole.png`; video: `runs/phase5/curl_cartpole_seed1_100k.mp4`.

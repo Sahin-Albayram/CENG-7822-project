@@ -33,6 +33,9 @@ def make_encoder(cfg, obs_shape):
 
 
 class SACAgent:
+    # Metrics train.py averages into train.csv. Subclasses append their own (CURL: curl_loss, ...).
+    metric_keys = ("critic_loss", "actor_loss", "alpha_loss", "alpha", "entropy", "q_mean")
+
     def __init__(self, obs_shape, action_shape, cfg, device):
         self.cfg, self.device = cfg, device
         self.discount = cfg["discount"]
@@ -187,4 +190,7 @@ def make_agent(cfg, obs_shape, action_shape, device):
     if cfg["method"] == "drq":
         from drl2.drq import DrQAgent  # local import: drq.py imports this module
         return DrQAgent(obs_shape, action_shape, cfg, device)
+    if cfg["method"] == "curl":
+        from drl2.curl import CURLAgent
+        return CURLAgent(obs_shape, action_shape, cfg, device)
     raise NotImplementedError(f"method {cfg['method']!r} not implemented yet")
