@@ -122,3 +122,49 @@ All values in `configs/base.yaml` now name their source table. Findings worth kn
 
   DrQ's Table 1 reports its own SAC-state numbers (812 / 604 / 228), different from CURL's;
   reported baselines vary between papers, which is why we run our own.
+
+## Phase 4: DrQ
+
+Code: `drl2/drq.py` (subclass of `SACAgent`, overrides only `update`). Config: `configs/drq.yaml`.
+
+### What DrQ changes, and nothing else
+Pixel SAC is DrQ with no shift and K = M = 1; `tests/test_drq.py` checks this exactly (same
+seed → identical losses and weights). So any score gap between the two is the augmentation.
+- **Random shift** (pad 4, replicate border, crop back to 84): the image moves by up to ±4 pixels.
+  The scene's meaning (pole angle, cart position relative to the track) does not change.
+- **Target averaged over K = 2 views of o'**: each view gets its own a' ~ π and its own soft value;
+  y is their mean. Averaging two noisy estimates lowers the variance of the regression target, so
+  the critic chases less noise.
+- **Critic loss over M = 2 views of o, same y for both**: the critic must give the same value to
+  two shifted copies of one observation. This is a regulariser: it removes the easy way to overfit
+  100k frames (memorising exact pixel positions) and pushes the encoder towards features that are
+  stable under small translations.
+- Actor and α use one shifted view (the first).
+
+### Why augmentation never happens in `act()`
+Augmentation is a training-time regulariser for the value function, not part of the policy. At
+act time the agent should respond to what the camera really shows; a random shift would only add
+noise to the action (and to evaluation scores). The trained critic/actor are already
+shift-tolerant, so the unshifted frame is simply one of the views they were trained on.
+
+### Implementation note
+The K (or M) views are stacked along the batch dimension and passed through the networks once
+(2 × 512 = 1024 rows). This gives the same result as K separate calls (LayerNorm is per sample,
+there is no BatchNorm) and is faster on the GPU.
+
+### Gate 4 result (2026-12-13, cartpole-swingup, 100k env steps, seed 1)
+| run | eval return at 100k | best eval |
+|---|---|---|
+| DrQ (batch 512, K = M = 2) | **836 ± 5** | 842 (90k) |
+| Pixel SAC, batch 512, seeds 1-3 | 218 ± 20 (mean over seeds) | 308 |
+| Pixel SAC, batch 128, seed 1 | 247 ± 14 | 285 |
+| DrQ paper (Table 1), 10 seeds | 759 ± 92 | |
+
+- DrQ is above the paper's mean, and its curve is still rising at 70-90k.
+- Pixel SAC plateaus at ~200-250 (the policy spins the pole) with batch 512 **and** batch 128,
+  so batch size is not why we are below CURL's listed 419 ± 40. Because DrQ, which shares every
+  line of code except the shift and K/M averaging, works, the pixel pipeline (rendering, frame
+  stack, buffer, encoder) is fine; the pixel SAC gap is the method, not a bug. TODO before the
+  report: check what DrQ's paper says about unaugmented SAC overfitting, and cite it if it fits.
+- Speed: DrQ 71 env steps/s vs pixel SAC b128 147 env steps/s while running side by side.
+- Plot: `runs/phase4/drq_vs_pixel_cartpole.png`; video: `runs/phase4/drq_cartpole_seed1_100k.mp4`.

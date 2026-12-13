@@ -184,4 +184,7 @@ def make_agent(cfg, obs_shape, action_shape, device):
     """Pick the agent class for cfg['method']. More methods are added phase by phase."""
     if cfg["method"] in ("state_sac", "pixel_sac"):
         return SACAgent(obs_shape, action_shape, cfg, device)
+    if cfg["method"] == "drq":
+        from drl2.drq import DrQAgent  # local import: drq.py imports this module
+        return DrQAgent(obs_shape, action_shape, cfg, device)
     raise NotImplementedError(f"method {cfg['method']!r} not implemented yet")
