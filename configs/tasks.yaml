@@ -1,0 +1,9 @@
+# Per-task action repeat: the PlaNet setting (Hafner et al. 2019), reused by CURL and DrQ.
+# An episode is 1000 env steps, so it is 1000 / action_repeat agent steps.
+# Written by AI agent (see docs/PROVENANCE.md).
+cartpole-swingup:
+  action_repeat: 8
+walker-walk:
+  action_repeat: 2
+cheetah-run:
+  action_repeat: 4

@@ -1,0 +1,3 @@
+# State SAC: upper reference. Actor and critic MLPs read the state vector directly (no encoder).
+obs_type: state
+batch_size: 1024              # to verify: SAC on DMC states commonly uses 1024 or 256

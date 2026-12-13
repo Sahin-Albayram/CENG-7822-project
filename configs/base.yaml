@@ -1,0 +1,50 @@
+# Shared hyper-parameters for every method. Method yamls override only what differs.
+# Each value carries the paper it comes from. Status "to verify" means: not yet checked against
+# the cited appendix table; this must be done before Phase 3 (IMPLEMENTATION_PLAN.md section 3).
+# Written by AI agent (see docs/PROVENANCE.md).
+
+# --- run ---
+method: pixel_sac
+task: cartpole-swingup
+seed: 1
+steps: 100000                 # budget in ENVIRONMENT steps (agent steps x action_repeat)
+out_dir: runs
+device: auto                  # auto -> cuda if available (ROCm shows up as cuda), else cpu
+
+# --- observations ---
+obs_type: pixels              # pixels | state
+image_size: 84                # SAC-AE / CURL / DrQ (to verify)
+render_size: 84               # size rendered by MuJoCo; CURL renders 100 and crops to 84
+frame_stack: 3                # SAC-AE / CURL / DrQ (to verify)
+action_repeat: null           # null -> taken from tasks.yaml (PlaNet setting)
+
+# --- replay ---
+replay_capacity: 100000       # transitions; DrQ, CURL (to verify)
+init_random_steps: 1000       # agent steps of uniform random actions before updates; DrQ (to verify)
+
+# --- SAC ---
+discount: 0.99                # all papers
+batch_size: 128               # SAC-AE uses 128 for pixel SAC; decision recorded in Phase 3 (to verify)
+lr: 1.0e-3                    # actor, critic, encoder; DrQ / CURL tables (to verify)
+critic_tau: 0.01              # Q-head soft-update rate; DrQ, CURL (to verify)
+encoder_tau: 0.05             # encoder soft-update rate; DrQ, CURL (to verify)
+critic_target_update_freq: 2  # agent steps; DrQ, CURL (to verify)
+actor_update_freq: 2          # agent steps; DrQ, CURL (to verify)
+init_temperature: 0.1         # DrQ, CURL (to verify)
+alpha_lr: 1.0e-4              # SAC-AE, CURL (to verify)
+alpha_beta1: 0.5              # Adam beta1 for alpha; SAC-AE, CURL (to verify)
+target_entropy: auto          # auto -> -|A|; SAC v2 (Haarnoja et al. 2018b, sec. 5)
+log_std_min: -10              # SAC-AE, DrQ (to verify)
+log_std_max: 2
+hidden_dim: 1024              # 2 hidden layers; DrQ, CURL (to verify)
+
+# --- encoder (pixel methods) ---
+num_conv_layers: 4            # SAC-AE: 4 conv, 32 filters, 3x3, stride 2,1,1,1 (to verify)
+num_filters: 32
+feature_dim: 50               # then LayerNorm, then tanh; SAC-AE (to verify)
+
+# --- evaluation / logging ---
+eval_every: 10000             # env steps; DrQ, CURL (to verify)
+eval_episodes: 10
+log_every: 1000               # env steps
+save_video: false

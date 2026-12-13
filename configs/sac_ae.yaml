@@ -1,0 +1,7 @@
+# SAC-AE (Yarats et al. 2019): deterministic autoencoder on the critic encoder's latent.
+obs_type: pixels
+batch_size: 128               # SAC-AE (to verify)
+decoder_lr: 1.0e-3
+decoder_weight_decay: 1.0e-7  # lambda_theta
+decoder_latent_lambda: 1.0e-6 # lambda_z
+decoder_update_freq: 1

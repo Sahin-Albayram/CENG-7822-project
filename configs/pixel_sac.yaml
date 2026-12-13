@@ -1,0 +1,3 @@
+# Pixel SAC: lower reference. Encoder trained by the critic loss only, no augmentation.
+obs_type: pixels
+batch_size: 128               # as in the SAC-AE paper's pixel SAC baseline (to verify)
