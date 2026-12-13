@@ -1,0 +1,20 @@
+# Python 3.12 only (dm_control's labmaze has no wheels for 3.13+).
+#
+# torch is NOT listed here: install it first, from the right source for your GPU.
+#   Machine A (AMD RX 9070 XT, ROCm): AMD's "PyTorch on Windows" wheel list for gfx1201.
+#   Machine B (NVIDIA, CUDA):         the Windows + pip + CUDA command from pytorch.org.
+# Plain `pip install torch` on Windows gives a CPU-only build.
+#
+# Lower bounds for now; after Phase 0 passes on both machines these get pinned to the
+# versions actually installed (`pip freeze`).
+
+dm_control>=1.0.20
+mujoco>=3.2
+numpy>=1.26
+pyyaml>=6.0
+pandas>=2.2
+matplotlib>=3.8
+rliable>=1.0.8
+imageio>=2.34
+imageio-ffmpeg>=0.5
+pytest>=8.0
