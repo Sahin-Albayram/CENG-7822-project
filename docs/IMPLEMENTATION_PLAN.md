@@ -291,6 +291,12 @@ the budget are in env steps.** Evaluate at env step 0 and every 10k. Log train m
 
 ### 4.10 `evaluate.py`, `logger.py`
 - `evaluate(agent, env, episodes=10, video_path=None)` → mean and per-episode returns.
+- Video: when `video_path` is given, record the first eval episode at `video_size` (default 256)
+  from the same physics state, via a separate `physics.render` call; the agent still sees its
+  84×84 (or 100×100) observation. Overlay the running return. Default: video only at the final
+  eval (`save_video: final`); `all` records every eval.
+- Checkpoints: save `ckpt_<env_step>.pt` at the steps in `checkpoint_steps` (default 0, 20k, 50k,
+  100k) for the learning-progress montage (§4.13). ~10–20 MB each; never committed.
 - CSV logger appends rows, flushes every write (runs may be killed).
 
 ### 4.11 `scripts/run_grid.ps1`
@@ -304,6 +310,17 @@ with `Start-Process` / job objects, writes each job's stdout to `<run>/stdout.lo
 - `aggregate.py`: per (method, task) score at 100k (and 500k if present); IQM and 95% stratified
   bootstrap CIs across tasks × seeds with `rliable`; "fraction of gap closed"
   `(R_m − R_pixel_sac) / (R_state_sac − R_pixel_sac)`; writes a LaTeX table.
+
+### 4.13 Visualisation for the presentation (`analysis/`)
+1. `compare_video.py`: per task, one MP4/GIF with all methods side by side (state SAC, pixel SAC,
+   DrQ, CURL, SAC-AE when available), loaded from `final.pt`, same seed and same initial state,
+   256×256 panels, method name and running return on each panel.
+2. `progress_montage.py`: one method on one task at the saved checkpoints (0, 20k, 50k, 100k)
+   side by side (video), plus a still strip of frames for the report.
+3. `agent_view.py`: figures of what the agent sees: the raw 3-frame 84×84 stack, DrQ shifted
+   copies, CURL's two crops (anchor/positive), SAC-AE reconstruction next to the input. PNG/PDF to
+   `report/figures/`.
+Videos go to `report/media/` (git-ignored); figures to `report/figures/`.
 
 ---
 
@@ -383,7 +400,8 @@ regularisation); why augmentation is never applied in `act()`.
 **Explain:** InfoNCE, what the positive/negative pairs are here, why a momentum key encoder.
 
 ### Phase 6 — Grid and analysis — night of 18–19 Dec
-`run_grid.ps1`, `analysis/plots.py`, `analysis/aggregate.py`. Launch
+`run_grid.ps1`, `analysis/plots.py`, `analysis/aggregate.py`, and the visualisation scripts of
+§4.13 (side-by-side video, progress montage, agent-view figures; SAC-AE panels added in Phase 8). Launch
 4 methods (state_sac, pixel_sac, drq, curl) × 3 tasks × 3 seeds at 100k env steps with the
 parallelism found in Phase 1. Split the grid **by task** across the two machines (e.g. A runs
 cartpole + walker, B runs cheetah, adjusted to the benchmark numbers), so all methods for one

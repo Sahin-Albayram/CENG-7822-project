@@ -3,3 +3,4 @@ runs/
 *.mp4
 __pycache__/
 .pytest_cache/
+report/media/

@@ -48,4 +48,6 @@ feature_dim: 50               # then LayerNorm, then tanh; SAC-AE (to verify)
 eval_every: 10000             # env steps; DrQ, CURL (to verify)
 eval_episodes: 10
 log_every: 1000               # env steps
-save_video: false
+save_video: final             # none | final | all  (evals that record an MP4 of the first episode)
+video_size: 256               # video is rendered separately at this size; the agent still sees image_size
+checkpoint_steps: [0, 20000, 50000, 100000]   # env steps at which ckpt_<step>.pt is saved (progress montage)
