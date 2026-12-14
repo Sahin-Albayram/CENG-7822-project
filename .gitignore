@@ -4,3 +4,5 @@ runs/
 __pycache__/
 .pytest_cache/
 report/media/
+results_analysis/
+results_analysis.zip
