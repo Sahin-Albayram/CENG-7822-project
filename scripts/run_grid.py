@@ -37,7 +37,12 @@ SEC_PER_UPDATE = {"state_sac": 0.012, "pixel_sac": 0.065, "drq": 0.113, "curl": 
                   "drq_km1": 0.07, "drq_attn": 0.16}  # the last three are guesses until measured
 
 
-def action_repeat(task):
+def action_repeat(task, method=None):
+    """The method's own action_repeat if its yaml sets one (state_sac: 1), else the task's."""
+    if method is not None:
+        own = (yaml.safe_load(open(ROOT / "configs" / f"{method}.yaml")) or {}).get("action_repeat")
+        if own is not None:
+            return own
     return yaml.safe_load(open(ROOT / "configs" / "tasks.yaml"))[task]["action_repeat"]
 
 
@@ -46,7 +51,7 @@ def run_dir(out_dir, method, task, seed):
 
 
 def estimate_s(method, task, steps):
-    return steps / action_repeat(task) * SEC_PER_UPDATE.get(method, 0.1)
+    return steps / action_repeat(task, method) * SEC_PER_UPDATE.get(method, 0.1)
 
 
 def fmt(sec):

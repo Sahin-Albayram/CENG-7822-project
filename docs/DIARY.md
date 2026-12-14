@@ -1,0 +1,87 @@
+# Project diary
+
+Problems we ran into, what they cost, and how we fixed them, newest last. Each entry is dated, says
+how the problem showed up, what caused it, the evidence and the fix, and where the files are.
+`docs/STUDY_NOTES.md` holds the per-phase study notes; this diary holds the incidents.
+
+---
+
+## 2026-12-14: State SAC far below its published score on cheetah-run (action repeat)
+
+**How it showed up.** In the 100k grid, State SAC should be the upper bound: it sees the true joint
+positions and velocities, not images. On cartpole and walker it is: 855 ± 17 and 859 ± 68,
+against 835 and 891 published. On cheetah-run it scored **242 ± 22 over 3 seeds, against 616 ± 18
+published** (CURL Table 1). It even lost to DrQ (351) and was level with CURL (225), which learn
+from pixels. `analysis/aggregate.py` flagged it as more than 2 std below the paper.
+
+| seed | 50k | 100k (final) |
+|---|---|---|
+| 1 | 147 | 212 |
+| 2 | 146 | 263 |
+| 3 | 92 | 251 |
+
+**Videos of the bad result** (final evaluation episode at 100k, 256×256, return drawn on the frame):
+
+- Local:
+  - `D:/drl2_runs/_archive/state_sac_pixel_action_repeat/cheetah-run/seed1/video_100000.mp4` (return 212)
+  - `D:/drl2_runs/_archive/state_sac_pixel_action_repeat/cheetah-run/seed2/video_100000.mp4` (return 263)
+  - `D:/drl2_runs/_archive/state_sac_pixel_action_repeat/cheetah-run/seed3/video_100000.mp4` (return 251)
+- The same videos in the results package:
+  - `results_analysis/videos/final_eval_episodes/state_sac_cheetah-run_seed{1,2,3}.mp4`.
+  - The package is `results_analysis.zip` in the Google Drive folder "CENG7822 DRL-2 results
+    analysis": https://drive.google.com/drive/folders/1bfb_cnEAnSB7MW52X-NhlpKOZoKDX88w
+- The learning curve: `report/figures/curves_cheetah-run.png` (grey line, State SAC).
+
+**Cause.**
+- State SAC used the pixel methods' action repeat: cartpole 8, walker 2, cheetah 4 (from
+  `configs/tasks.yaml`). The agent picks one action, the environment applies it 4 times, and
+  `train.py` makes one gradient update per *agent* step.
+- So the 100k environment-step budget gave cheetah only **25,000 updates**. The standard state SAC
+  baseline uses action repeat 1, which gives **100,000 updates**: four times as many.
+- Action repeat exists for the pixel methods. It makes neighbouring frames differ more and cuts
+  rendering cost, and the pixel papers tuned it per task (PlaNet's settings). A state-based agent
+  gains nothing from it, and on cheetah, a fast and hard task, the lost updates matter most.
+
+**Evidence.**
+1. **All 3 seeds were still rising at 100k.** They went from about 130 at 50k to about 240 at 100k,
+   so training was cut off; it had not converged to a bad policy.
+2. **The gap follows the action repeat.**
+   - Walker has repeat 2, so it got 50k updates and reached the paper's score.
+   - Cartpole has repeat 8, so only 12.5k updates, but it is easy and fully solved within 40k
+     steps anyway.
+   - Cheetah has repeat 4 (25k updates) and is the hardest task: it is the one that failed.
+3. **The SAC code is not at fault.** It is the same `SACAgent` that matches the papers on cartpole
+   and walker, and that every pixel method builds on.
+
+**Smaller possible contributors** (not changed; to revisit only if the rerun is still low):
+- Our learning rate is 1e-3 (from the pixel papers), where the state SAC baseline uses 1e-4.
+- Our critic τ is 0.01, where the baseline uses 0.005.
+- We update the actor every 2 steps instead of every step.
+
+**Fix (2026-12-14).**
+- `configs/state_sac.yaml` now sets `action_repeat: 1` on **all three tasks**, so State SAC is
+  consistently the standard baseline and a fair upper bound. One action repeat for some tasks and
+  another for others would mix two different baselines.
+  - The pixel methods are unchanged: they still take 8 / 2 / 4 from `tasks.yaml`.
+- `scripts/run_grid.py`: the time estimate now uses the method's own action repeat. State SAC is
+  now about 20 minutes per run instead of 3–12.
+- `tests/test_config_logger_utils.py` checks that state SAC gets 1 on every task and that DrQ still
+  gets 4 on cheetah.
+- The old State SAC runs (all 9) were moved to
+  `D:/drl2_runs/_archive/state_sac_pixel_action_repeat/`. That way `run_grid.py` will run State SAC
+  again instead of skipping it as done.
+
+**Not done yet.** No State SAC seed has been trained with the new setting; it is to be run later.
+- To run all 9 State SAC runs (about 3 hours):
+
+      D:/envs/drl2/python.exe scripts/run_grid.py --methods state_sac
+
+- Then rerun `analysis/plots.py` and `analysis/aggregate.py`.
+- Until then, the figures and tables in `report/` and in the Drive package still show the old State
+  SAC numbers (action repeat 8 / 2 / 4).
+
+**Expected outcome.** Cheetah should rise towards the published 616. Cartpole and walker should stay
+at or near the paper's numbers.
+
+**Lesson.** Settings copied across methods for a fair comparison can be unfair to a method they
+were not designed for. Check what each baseline's paper actually used, not only the shared table.

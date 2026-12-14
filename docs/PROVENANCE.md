@@ -39,3 +39,5 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `analysis/compare_video.py` | written by AI agent | side-by-side method video + still grid |
 | `analysis/progress_montage.py` | written by AI agent | checkpoint montage video + still grid |
 | `analysis/agent_view.py` | written by AI agent | frame stack, DrQ shifts, CURL crops figure |
+| `docs/CODE_GUIDE.md` | written by AI agent | what each part of the code does, with the RL theory |
+| `docs/DIARY.md` | written by AI agent | incident diary (State SAC action repeat) |
