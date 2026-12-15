@@ -20,7 +20,7 @@ import torch
 import torch.nn.functional as F
 
 from drl2.networks import Actor, AttnEncoder, Critic, Encoder, IdentityEncoder
-from drl2.utils import soft_update
+from drl2.utils import RunningNorm, soft_update
 
 
 def make_encoder(cfg, obs_shape):
@@ -45,6 +45,11 @@ class SACAgent:
         self.actor_update_freq = cfg["actor_update_freq"]
         self.critic_target_update_freq = cfg["critic_target_update_freq"]
         action_dim = action_shape[0]
+        # State only, off by default (state_sac_norm.yaml): one set of statistics for all networks.
+        self.obs_norm = None
+        if cfg["normalize_obs"]:
+            assert cfg["obs_type"] == "state", "normalize_obs is for state observations"
+            self.obs_norm = RunningNorm(obs_shape, device)
 
         self.critic = Critic(make_encoder(cfg, obs_shape), action_dim, cfg["hidden_dim"]).to(device)
         # Target critic: a slowly moving copy used only to build the TD target y (stabilises learning).
@@ -80,9 +85,16 @@ class SACAgent:
 
     # ------------------------------------------------------------------------------------------
     def preprocess(self, obs):
-        """uint8 pixels -> float in [0, 1] (on the GPU, once per batch); state stays as is."""
+        """uint8 pixels -> float in [0, 1] (on the GPU, once per batch); state stays as is,
+        unless normalize_obs is on. The buffer keeps raw states, so old samples use the newest statistics."""
         obs = torch.as_tensor(obs, device=self.device)
-        return obs.float() / 255.0 if obs.dtype == torch.uint8 else obs.float()
+        obs = obs.float() / 255.0 if obs.dtype == torch.uint8 else obs.float()
+        return obs if self.obs_norm is None else self.obs_norm.normalize(obs)
+
+    def observe(self, obs):
+        """Called by train.py once per training observation: updates the normalisation statistics."""
+        if self.obs_norm is not None:
+            self.obs_norm.update(obs)
 
     def act_obs(self, obs):
         """Hook for subclasses: transform a single observation before acting (CURL center-crops)."""
@@ -168,8 +180,11 @@ class SACAgent:
 
     # ------------------------------------------------------------------------------------------
     def state_dict(self):
-        return {"actor": self.actor.state_dict(), "critic": self.critic.state_dict(),
-                "critic_target": self.critic_target.state_dict(), "log_alpha": self.log_alpha.detach().cpu()}
+        sd = {"actor": self.actor.state_dict(), "critic": self.critic.state_dict(),
+              "critic_target": self.critic_target.state_dict(), "log_alpha": self.log_alpha.detach().cpu()}
+        if self.obs_norm is not None:  # the policy is useless without its input statistics
+            sd["obs_norm"] = self.obs_norm.state_dict()
+        return sd
 
     def load_state_dict(self, sd):
         self.actor.load_state_dict(sd["actor"])
@@ -177,6 +192,8 @@ class SACAgent:
         self.critic_target.load_state_dict(sd["critic_target"])
         with torch.no_grad():
             self.log_alpha.copy_(sd["log_alpha"])
+        if self.obs_norm is not None:
+            self.obs_norm.load_state_dict(sd["obs_norm"])
 
     def save(self, path):
         torch.save(self.state_dict(), path)
@@ -187,7 +204,7 @@ class SACAgent:
 
 def make_agent(cfg, obs_shape, action_shape, device):
     """Pick the agent class for cfg['method']. More methods are added phase by phase."""
-    if cfg["method"] in ("state_sac", "pixel_sac"):
+    if cfg["method"] in ("state_sac", "state_sac_norm", "pixel_sac"):
         return SACAgent(obs_shape, action_shape, cfg, device)
     if cfg["method"] in ("drq", "drq_km1", "drq_attn"):
         from drl2.drq import DrQAgent  # local import: drq.py imports this module

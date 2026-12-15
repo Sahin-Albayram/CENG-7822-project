@@ -112,6 +112,8 @@ def train(cfg):
             if pixels:
                 buffer.add_first_frame(obs[-3:])
 
+        agent.observe(obs)  # input statistics (state_sac_norm only)
+
         # Act: uniform random during warm-up (fills the buffer with diverse data), then pi(.|o).
         if agent_step < cfg["init_random_steps"]:
             action = rng.uniform(-1, 1, action_shape).astype(np.float32)

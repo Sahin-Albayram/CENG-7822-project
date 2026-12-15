@@ -33,6 +33,40 @@ def set_seed(seed):
 
 
 @torch.no_grad()
+class RunningNorm:
+    """Running mean / variance per observation dimension (Welford's online algorithm).
+
+    normalize(x) = clip((x - mean) / std, -clip, clip), so every dimension has a similar scale.
+    update() is called once per training observation; evaluation only reads the statistics."""
+
+    def __init__(self, shape, device, clip=10.0):
+        self.clip = clip
+        self.count = torch.zeros((), dtype=torch.float64, device=device)
+        self.mean = torch.zeros(shape, dtype=torch.float64, device=device)
+        self.m2 = torch.zeros(shape, dtype=torch.float64, device=device)  # sum of squared deviations
+
+    @torch.no_grad()
+    def update(self, x):
+        x = torch.as_tensor(x, device=self.mean.device).double()
+        self.count += 1
+        delta = x - self.mean
+        self.mean += delta / self.count
+        self.m2 += delta * (x - self.mean)
+
+    def normalize(self, x):
+        if self.count < 2:  # no statistics yet (the evaluation at step 0)
+            return x
+        std = (self.m2 / self.count).sqrt().clamp_min(1e-2)  # floor: a constant dimension stays finite
+        return ((x - self.mean.float()) / std.float()).clamp(-self.clip, self.clip)
+
+    def state_dict(self):
+        return {"count": self.count.cpu(), "mean": self.mean.cpu(), "m2": self.m2.cpu()}
+
+    def load_state_dict(self, sd):
+        for k in ("count", "mean", "m2"):
+            getattr(self, k).copy_(sd[k])
+
+
 def soft_update(net, target_net, tau):
     """Polyak averaging: theta_target <- tau * theta + (1 - tau) * theta_target.
 

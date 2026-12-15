@@ -21,6 +21,8 @@ render_size: 84               # size rendered by MuJoCo; CURL renders 100 and cr
 frame_stack: 3                # [SAC-AE B.6, DrQ B.5, CURL T3]
 action_repeat: null           # null -> tasks.yaml: cartpole 8, walker 2, cheetah 4 [SAC-AE T3, DrQ T2, CURL T3]
 
+normalize_obs: false          # state only: running mean/std per dimension (state_sac_norm.yaml)
+
 # --- replay ---
 replay_capacity: 100000       # [DrQ T3, CURL T3]. SAC-AE T4 uses 1e6; irrelevant at 100k steps.
 init_random_steps: 1000       # "1000 seed observations using a random policy" [SAC-AE B.3, DrQ B.3, CURL T3].

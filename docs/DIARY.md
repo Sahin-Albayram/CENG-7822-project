@@ -157,3 +157,29 @@ but that is an inference: neither states it. The first entry's "Cause", "Expecte
 
 **Also found.** CURL's pixel SAC row is identical at 100k and 500k steps (419, 42, 197 on our tasks),
 so it is doubtful as a 100k reference. Our pixel SAC cartpole "BELOW" flag rests on that 419.
+
+---
+
+## 2026-12-15: Test: does raw input scale hold State SAC back on cheetah?
+
+**Question.** The state holds all the information the images show, so why does DrQ (351) beat State SAC
+(242) on cheetah at 100k, both at action repeat 4?
+
+**What the logs show.** State SAC is ahead early and then stalls. Mean eval return over 3 seeds:
+
+| env steps | 20k | 30k | 40k | 50k | 60k | 100k |
+|---|---|---|---|---|---|---|
+| State SAC, repeat 4 | 68 | 120 | 142 | 128 | 124 | 242 |
+| DrQ | 0 | 73 | 96 | 197 | 233 | 351 |
+
+**Idea tested.** DrQ's encoder ends in LayerNorm + tanh. State SAC gets raw values: with random
+actions, cheetah positions stay below 1 and velocities reach 19. Against the idea: walker's raw
+velocities are larger still (up to 48) and State SAC scores 859 there.
+
+**Runs.** New method `state_sac_norm`: running mean / std per state dimension, clipped at 10. Cheetah,
+seeds 1-3, 100k steps, repeat 4. All other settings equal the first State SAC runs.
+
+**How to read the result, written before the runs.** Clearly above 242 (all three seeds above the
+old best of 263): input scale is part of the cause. Similar to 242: it is not, and DrQ's averaging over
+augmentations becomes the more likely reason. In between: 3 seeds cannot decide it. All seeds are
+reported either way.

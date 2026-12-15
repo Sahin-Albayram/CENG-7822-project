@@ -209,3 +209,32 @@ def test_pixel_act_from_uint8():
     agent = make_pixel_agent()
     a = agent.act(torch.randint(0, 256, PIX, dtype=torch.uint8).numpy(), sample=True)
     assert a.shape == ACT and (abs(a) <= 1).all()
+
+
+def test_normalize_obs(tmp_path):
+    cfg = load_config("state_sac_norm", ["task=cheetah-run"])
+    assert cfg["action_repeat"] == 4
+    agent = SACAgent(OBS, ACT, cfg, torch.device("cpu"))
+    x = torch.randn(500, *OBS) * torch.tensor([0.1, 1.0, 5.0, 20.0, 1.0]) + 3.0
+    assert torch.equal(agent.preprocess(x[0]), x[0])  # no statistics yet: unchanged
+    for row in x:
+        agent.observe(row.numpy())
+    torch.testing.assert_close(agent.obs_norm.mean.float(), x.mean(0), atol=1e-4, rtol=1e-4)
+    z = agent.preprocess(x)
+    torch.testing.assert_close(z.mean(0), torch.zeros(5), atol=1e-3, rtol=0)
+    torch.testing.assert_close(z.std(0, unbiased=False), torch.ones(5), atol=1e-3, rtol=0)
+    # Acting and updating only read the statistics; saving and loading keeps them.
+    count = agent.obs_norm.count.item()
+    agent.update(batch(), step=0)
+    a = agent.act(x[0].numpy(), sample=False)
+    assert agent.obs_norm.count.item() == count
+    agent.save(tmp_path / "a.pt")
+    other = SACAgent(OBS, ACT, cfg, torch.device("cpu"))
+    other.load(tmp_path / "a.pt")
+    assert (other.act(x[0].numpy(), sample=False) == a).all()
+
+
+def test_state_sac_has_no_normalisation():
+    agent = make_agent()
+    agent.observe(torch.ones(5).numpy())
+    assert agent.obs_norm is None and "obs_norm" not in agent.state_dict()

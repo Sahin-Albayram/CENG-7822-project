@@ -1,0 +1,7 @@
+# State SAC with normalised inputs: tests whether raw state scale slows State SAC (DIARY 2026-12-15).
+# On cheetah, positions stay below 1 while velocities reach about 19. The pixel encoder ends in
+# LayerNorm + tanh, so DrQ's critic never sees such a spread; plain State SAC does.
+# Only difference from the first State SAC runs (archived as state_sac_pixel_action_repeat):
+# normalize_obs. Action repeat stays at tasks.yaml (8 / 2 / 4), as in those runs and the pixel methods.
+obs_type: state
+normalize_obs: true
