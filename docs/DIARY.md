@@ -71,8 +71,9 @@ from pixels. `analysis/aggregate.py` flagged it as more than 2 std below the pap
   `D:/drl2_runs/_archive/state_sac_pixel_action_repeat/`. That way `run_grid.py` will run State SAC
   again instead of skipping it as done.
 
-**Not done yet.** No State SAC seed has been trained with the new setting; it is to be run later.
-- To run all 9 State SAC runs (about 3 hours):
+**Status when this entry was written.** No State SAC seed had been trained with the new setting. The
+cheetah seeds have since been run (next entry); cartpole and walker have not.
+- To run what is missing (the grid skips finished runs):
 
       D:/envs/drl2/python.exe scripts/run_grid.py --methods state_sac
 
@@ -85,3 +86,38 @@ at or near the paper's numbers.
 
 **Lesson.** Settings copied across methods for a fair comparison can be unfair to a method they
 were not designed for. Check what each baseline's paper actually used, not only the shared table.
+
+---
+
+## 2026-12-15: State SAC cheetah-run rerun with action repeat 1
+
+Three seeds, 100k environment steps, same settings as before except `action_repeat: 1`.
+
+| seed | action repeat 4 | action repeat 1 | best evaluation in the rerun |
+|---|---|---|---|
+| 1 | 212 | **655** | 655 at 100k |
+| 2 | 263 | **531** | 531 at 100k |
+| 3 | 251 | **145** | 359 at 70k |
+| mean ± std | 242 ± 22 | **444 ± 217** | |
+
+Published: 616 ± 18 (CURL Table 1).
+
+**What it shows.** Action repeat was a large part of the problem: seeds 1 and 2 more than doubled and
+are near the published score. It is not the whole story. Seed 3 learned until 70k-80k (359, 333),
+then lost its policy: 149 at 90k and 145 at 100k. Its training episodes dropped too (about 400 at
+76k-80k, 69-109 at 88k-96k), so this is a real collapse and not a noisy evaluation.
+
+**Cause of the seed 3 collapse: not known.** The logged losses, alpha and entropy do not blow up. Q
+stays near 27 while returns fall, so the critic was probably overestimating the policy. Untested
+suspects: learning rate 1e-3, critic tau 0.01, actor update every 2 steps.
+
+**Correction to the entry above.** It states the cause as settled before this test was run. The
+action repeat, learning rate and tau given there for the "standard baseline" were also written from
+memory, not checked in the CURL paper or its code. Check them before they go in the report.
+
+**Videos** (final evaluation episode at 100k):
+- Good: `D:/drl2_runs/state_sac/cheetah-run/seed1/video_100000.mp4`,
+  `D:/drl2_runs/state_sac/cheetah-run/seed2/video_100000.mp4`
+- Bad: `D:/drl2_runs/state_sac/cheetah-run/seed3/video_100000.mp4`
+
+All three seeds count in the reported mean. Seed 3 is not to be dropped or rerun for a better number.
