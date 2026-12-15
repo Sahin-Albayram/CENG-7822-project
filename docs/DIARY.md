@@ -121,3 +121,39 @@ memory, not checked in the CURL paper or its code. Check them before they go in 
 - Bad: `D:/drl2_runs/state_sac/cheetah-run/seed3/video_100000.mp4`
 
 All three seeds count in the reported mean. Seed 3 is not to be dropped or rerun for a better number.
+
+---
+
+## 2026-12-15: The papers checked. The first State SAC result was probably not a fault
+
+Sources read: CURL paper (arXiv 2004.04136) and code (`MishaLaskin/curl`: `train.py`, `encoder.py`),
+DrQ paper (2004.13649), SAC-AE paper (1910.01741), `denisyarats/pytorch_sac`.
+
+**The two papers disagree about State SAC at 100k steps:**
+
+| task | CURL Table 1 | DrQ Table 1 | ours, repeat 8/2/4 | ours, repeat 1 |
+|---|---|---|---|---|
+| cartpole-swingup | 835 ± 22 | 812 ± 45 | 855 ± 17 | not run |
+| walker-walk | 891 ± 82 | 604 ± 317 | 859 ± 68 | not run |
+| cheetah-run | 616 ± 18 | **228 ± 95** | **242 ± 22** | 444 ± 217 |
+
+Our first cheetah score agrees with DrQ's. DrQ's own table also has DrQ (344) above State SAC (228)
+there, the same order as ours (351 against 242). So State SAC is not always an upper bound at 100k.
+Our notes already had the 228 (`STUDY_NOTES.md`, Phase 3), but `analysis/common.py` compares with
+CURL's table only, and it was overlooked when the two entries above were written.
+
+**What settings did they use for State SAC?**
+- CURL paper: not stated. Its settings table is for the CURL runs (cheetah action repeat 4).
+- CURL code: can train from state (`--encoder_type identity`), but no State SAC command is given. Its
+  defaults are action repeat 1, lr 1e-3, tau 0.01, actor update every 2 steps. The last three are ours.
+- DrQ paper: State SAC's action repeat is not stated. Its benchmark table lists 4 for cheetah.
+- `pytorch_sac`: action repeat 1, lr 1e-4, tau 0.005, actor update every step, batch 1024, 5000 random
+  steps. This is the "standard baseline" of the first entry; those values are now checked. Neither
+  paper says its State SAC row used them.
+
+**Conclusion.** Action repeat changes the cheetah score a lot, and may explain why the papers differ,
+but that is an inference: neither states it. The first entry's "Cause", "Expected outcome" and
+"Lesson" treat CURL's 616 as the only correct target, which is wrong.
+
+**Also found.** CURL's pixel SAC row is identical at 100k and 500k steps (419, 42, 197 on our tasks),
+so it is doubtful as a 100k reference. Our pixel SAC cartpole "BELOW" flag rests on that 419.
