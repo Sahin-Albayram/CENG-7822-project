@@ -183,3 +183,30 @@ seeds 1-3, 100k steps, repeat 4. All other settings equal the first State SAC ru
 old best of 263): input scale is part of the cause. Similar to 242: it is not, and DrQ's averaging over
 augmentations becomes the more likely reason. In between: 3 seeds cannot decide it. All seeds are
 reported either way.
+
+### Result (same day)
+
+3 ok, 0 failed. Eval return at 100k, cheetah, action repeat 4:
+
+| | seed 1 | seed 2 | seed 3 | mean ± std |
+|---|---|---|---|---|
+| State SAC, raw inputs | 212 | 263 | 251 | 242 ± 22 |
+| State SAC, normalised inputs | 319 | 455 | **233** | **335 ± 91** |
+| DrQ | 450 | 280 | 323 | 351 ± 72 |
+
+**By the rule written before the runs: undecided.** The mean rose by 93, but seed 3 (233) is below the
+old best seed (263).
+
+Mean over seeds during training:
+
+| env steps | 20k | 30k | 40k | 50k | 60k | 100k |
+|---|---|---|---|---|---|---|
+| raw | 68 | 120 | 142 | 128 | 124 | 242 |
+| normalised | 90 | 156 | 190 | 194 | 300 | 335 |
+| DrQ | 0 | 73 | 95 | 197 | 233 | 351 |
+
+The normalised mean is above the raw mean at every evaluation after step 0. This comparison was not in
+the rule, so it is supporting evidence only. Raw input scale is a likely part of the cause, not a
+proven one. Even normalised, State SAC is not shown to be better than DrQ at 100k.
+
+Videos: `D:/drl2_runs/state_sac_norm/cheetah-run/seed{1,2,3}/video_100000.mp4`.
