@@ -1,7 +1,7 @@
-# State SAC: upper reference. Actor and critic MLPs read the state vector directly (no encoder).
+# State SAC: reference run. Actor and critic MLPs read the state vector directly (no encoder).
 # Uses base.yaml otherwise (batch 512): the papers give no separate settings for their SAC-state rows.
+# Action repeat from tasks.yaml (8 / 2 / 4), the same as the pixel methods, so every method gets the
+# same number of decisions and updates per task. Action repeat 1 and normalised inputs were tried on
+# cheetah as a sensitivity check (DIARY 2026-12-15; configs/state_sac_norm.yaml; runs in
+# D:/drl2_runs/_sensitivity). Set action_repeat=1 on the command line to rerun the first.
 obs_type: state
-# Action repeat 1 on every task: one decision and one gradient update per physics step, as in the
-# standard state SAC baseline. The pixel methods keep tasks.yaml (8 / 2 / 4). With the pixel
-# repeat, state SAC got only 25k updates on cheetah and scored 242 vs 616 published (DIARY 2026-12-14).
-action_repeat: 1

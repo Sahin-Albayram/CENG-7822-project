@@ -18,9 +18,10 @@ def test_config_layers():
     assert cfg["lr"] == 3e-4  # CLI override, parsed as a number
     assert load_config("curl")["render_size"] == 100
     assert load_config("state_sac")["obs_type"] == "state"
-    # State SAC acts at every physics step on every task (DIARY 2026-12-14); pixel methods keep tasks.yaml.
-    for task in ("cartpole-swingup", "walker-walk", "cheetah-run"):
-        assert load_config("state_sac", [f"task={task}"])["action_repeat"] == 1
+    # State SAC uses the pixel methods' action repeat (DIARY 2026-12-18); repeat 1 only by override.
+    for task, repeat in (("cartpole-swingup", 8), ("walker-walk", 2), ("cheetah-run", 4)):
+        assert load_config("state_sac", [f"task={task}"])["action_repeat"] == repeat
+    assert load_config("state_sac", ["task=cheetah-run", "action_repeat=1"])["action_repeat"] == 1
     assert load_config("drq", ["task=cheetah-run"])["action_repeat"] == 4
 
 

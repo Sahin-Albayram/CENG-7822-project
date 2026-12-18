@@ -38,7 +38,7 @@ SEC_PER_UPDATE = {"state_sac": 0.012, "state_sac_norm": 0.013, "pixel_sac": 0.06
 
 
 def action_repeat(task, method=None):
-    """The method's own action_repeat if its yaml sets one (state_sac: 1), else the task's."""
+    """The method's own action_repeat if its yaml sets one, else the task's."""
     if method is not None:
         own = (yaml.safe_load(open(ROOT / "configs" / f"{method}.yaml")) or {}).get("action_repeat")
         if own is not None:

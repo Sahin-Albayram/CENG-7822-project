@@ -210,3 +210,25 @@ the rule, so it is supporting evidence only. Raw input scale is a likely part of
 proven one. Even normalised, State SAC is not shown to be better than DrQ at 100k.
 
 Videos: `D:/drl2_runs/state_sac_norm/cheetah-run/seed{1,2,3}/video_100000.mp4`.
+
+---
+
+## 2026-12-18: Main State SAC result: the original runs, action repeat 8 / 2 / 4
+
+Decided after the papers check, the normalisation test and the literature check (STUDY_NOTES, "Is State
+SAC an upper bound?"). The main comparison uses the first nine State SAC runs, at the same action repeat
+as the pixel methods, so every method gets the same decisions and updates per task. This choice was made
+after seeing all results, so the variants are reported too, as a sensitivity check on cheetah:
+
+| State SAC on cheetah-run, 100k | seeds | mean ± std |
+|---|---|---|
+| action repeat 4, raw inputs (main) | 212, 263, 251 | 242 ± 22 |
+| action repeat 4, normalised inputs | 319, 455, 233 | 335 ± 91 |
+| action repeat 1, raw inputs | 655, 531, 145 | 444 ± 217 |
+
+- `configs/state_sac.yaml`: action repeat back to tasks.yaml (8 / 2 / 4).
+- Runs: main ones back in `D:/drl2_runs/state_sac/`. Variants in `D:/drl2_runs/_sensitivity/`
+  (`state_sac_action_repeat1/`, `state_sac_norm/`), so the analysis scripts do not pick them up.
+- Video paths in the entries above have moved accordingly: `state_sac/cheetah-run/seedN` from
+  2026-12-15 is now `_sensitivity/state_sac_action_repeat1/cheetah-run/seedN`, and
+  `_archive/state_sac_pixel_action_repeat/` is now `state_sac/`.
