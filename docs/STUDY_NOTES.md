@@ -254,3 +254,48 @@ comparable. With so few seeds, intervals will be wide; that is the honest answer
   pushes the cart out of view in the first second; DrQ and CURL swing up within ~2.5 s.
 - `progress_<method>_<task>_seed1`: one method's checkpoints (0/20k/50k/100k) on the same episode.
 - `agent_view_<task>`: frame stack and motion difference, DrQ shifts, CURL crops.
+
+### Is State SAC an upper bound? (literature check, 2026-12-15)
+**Question.** On cheetah-run at 100k env steps, DrQ (351 ± 72) beat State SAC (242 ± 22), both at action
+repeat 4. The state holds at least as much task information as the images, so why? Experiments and
+numbers: `docs/DIARY.md`, entries of 2026-12-14 and 2026-12-15.
+
+**Others have seen this.**
+- PI-SAC (Lee et al. 2020, arXiv 2007.12401, App. C): pixel PI-SAC "significantly" beats State SAC on
+  Cheetah Run and Finger Spin; similar on most other tasks. State SAC used the same action repeat as
+  PI-SAC (4 on cheetah).
+- DrQ (Kostrikov et al. 2020, Table 1): at 100k, DrQ 344 vs State SAC 228 on cheetah. The paper still
+  calls State SAC an upper bound and does not explain the exception.
+- RAD (Laskin et al. 2020, Table 1): the opposite, State SAC 616 vs RAD 447 on cheetah at 100k.
+- CURL, DrQ and RAD all count DMControl steps as simulator steps, so step counting does not explain
+  616 vs 228.
+
+**Explanations in the literature.** None is tested as the cause of pixels beating state.
+1. Information is not the same as useful features. Lee et al.: cheetah benefits from features that
+   predict what happens next, not only from an exact description of the present. This is their
+   interpretation. DrQ has no prediction objective, so it does not directly explain our result.
+   OFENet (Ota et al. 2020, arXiv 2003.01629) supports the general idea: learned features trained to
+   predict the next observation, added to the state, raised SAC's best score on Gym HalfCheetah from
+   14,116 to 16,964.
+2. Augmentation keeps the critic able to learn. Ma et al. 2024 (arXiv 2310.07418) find in pixel agents
+   (DrQ-v2, incl. Cheetah Run) that augmentation keeps the critic's units active. No state agents.
+3. Raw state scale can hurt learning. SimBa (Lee et al. 2025, arXiv 2410.09754) normalises each state
+   dimension with running statistics, as `state_sac_norm` does, so that large values do not dominate.
+   Their tests are on harder DMC tasks with a different network.
+4. Few seeds make rankings unreliable. Agarwal et al. 2021 show overlapping uncertainty in many DMC
+   comparisons. This applies to our 3 seeds too.
+
+**Action repeat: unclear.** A PyBullet study (arXiv 2010.04304) found HalfCheetah not very sensitive to
+action repeat, unlike our runs. Seen only in search results, other simulator.
+
+**Our own result.** Normalising the state raised the cheetah mean from 242 to 335 ± 91 (seeds 319, 455,
+233): undecided by the rule set before the runs. Action repeat 1 gave 444 ± 217.
+
+**Suggested report wording.** "State contains at least as much task information as pixels, but this
+does not guarantee faster learning. Pixel agents have previously outperformed State SAC on Cheetah Run
+(Lee et al., 2020; Kostrikov et al., 2020). Lee et al. attribute their result to predictive
+representations. In our runs, normalising the state raised the mean from 242 to 335, suggesting that
+input scale also contributes, although three seeds are not conclusive."
+
+**Limits of this check.** A targeted search, not a systematic review. Most papers were read as web
+versions; values in plots were not read. Check the exact passages before citing.
