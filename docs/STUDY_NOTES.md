@@ -299,3 +299,24 @@ input scale also contributes, although three seeds are not conclusive."
 
 **Limits of this check.** A targeted search, not a systematic review. Most papers were read as web
 versions; values in plots were not read. Check the exact passages before citing.
+
+### Do our 100k scores agree with the literature? (checked 2026-12-20)
+
+Besides the original papers (table in Phase 3), there is an independent rerun: Li et al. 2022, "Does Self-supervised
+Learning Really Improve Reinforcement Learning from Pixels?" (arXiv:2206.05266), Table 11: 100k env steps, 10 seeds,
+the same action repeat as ours (8/2/4), batch 512. They report IQM +- std; ours is mean +- std of 3 seeds.
+
+| method | cartpole: ours / Li | walker: ours / Li | cheetah: ours / Li |
+|---|---|---|---|
+| Pixel SAC (their SAC-NoAug) | 218 ± 17 / 225 ± 29 | 114 ± 25 / 100 ± 39 | 168 ± 23 / 121 ± 26 |
+| SAC-AE (their SAC+AE) | 280 ± 38 / 389 ± 130 | 404 ± 81 / 403 ± 162 | 299 ± 4 / 292 ± 60 |
+| CURL | 715 ± 46 / 472 ± 90 | 543 ± 136 / 443 ± 87 | 225 ± 45 / 215 ± 57 |
+| DrQ | 843 ± 6 / 692 ± 223 | 462 ± 255 / 524 ± 182 | 351 ± 72 / 360 ± 68 |
+
+- 11 of 12 are within 2 of their std; the exception is CURL on cartpole, where ours is higher.
+- Our Pixel SAC on cartpole is BELOW CURL T1 (419 ± 40) but equal to this rerun (225 ± 29).
+- Not identical set-ups: their SAC+AE uses augmented images (random crop), ours does not, as in the original.
+- They have no State SAC. The two published cheetah values disagree: 616 ± 18 (CURL T1) and 228 ± 95 (DrQ T1); ours is 242 ± 22.
+- Their main finding: no joint self-supervised method they tested beats DrQ, which only augments images.
+- Agarwal et al. 2021 (arXiv:2108.13264, sec. 5): most methods' 95% CIs overlap strongly on this benchmark, so rankings
+  from few seeds are weak evidence.
