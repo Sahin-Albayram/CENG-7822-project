@@ -291,3 +291,11 @@ heatmaps stay wide (spread 0.35-0.44, where 0 is one point and 0.82 is uniform),
 covers both legs lies between them.
 
 `drq_kp_ssl` was above `drq_kp` at every evaluation from 20k on, but with one seed this can be chance.
+
+**Heatmaps (`analysis/heatmap_view.py`): the maps look at the body, the averaging loses it.** Share of the softmax
+weight on the body (trained agent's episode, 100 steps; about 21% at random): untrained 65% (on the ssl run's frames),
+`drq_kp` 76%, `drq_kp_ssl` 74%. The keypoints themselves are on the body only 60% and 55% of the time. Many trained maps
+have two separate peaks, e.g. a back foot and a front foot, and mu is their mean, in the empty space between. This
+supports the "possible reason" above; that it is also why the return is low is not shown. 4-5 of the 16 maps sit on the floor.
+
+**SAC-AE grid** (9 runs, seeds 1-3) started 14:50 on the user's go, as `sac_ae`.
