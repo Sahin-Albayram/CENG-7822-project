@@ -305,3 +305,9 @@ on walker). Fix: copy the scalar (`drl2/sac_ae.py`), so the maths is unchanged. 
 growing before, flat 0.8 GB after. Only SAC-AE logs an image-sized loss this way; finished runs are not affected.
 Regression test: `test_metrics_do_not_hold_image_sized_buffers`. The partial runs were set aside by the grid runner;
 the third start counts.
+
+**SAC-AE result** (9 runs, exit 0, 14:59-19:04, commit 125944b, clean tree). Mean +- std of 3 seeds at 100k env steps:
+cartpole 280 +- 38 (published 276 +- 38), walker 404 +- 81 (395 +- 58), cheetah 299 +- 4 (252 +- 173); published numbers
+from DrQ T1. All three agree with the published ones. IQM 0.304 [0.286, 0.346]: above Pixel SAC (0.169), below CURL (0.514) and
+DrQ (0.574). Measured times: cartpole 11 min, cheetah 23 min, walker 47 min. With this all five planned methods are
+complete at 3 seeds x 3 tasks. Open: cheetah "gap closed" values above 1 only reflect our low State SAC there (242).
