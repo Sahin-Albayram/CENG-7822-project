@@ -32,7 +32,7 @@ def draw_task(ax, ev, task, methods, show_paper=True, show_n=True):
         lo, hi = np.array([bootstrap_ci(r.dropna().values) for _, r in piv.iterrows()]).T
         ax.fill_between(x, lo, hi, color=COLOR[m], alpha=0.18, lw=0)
         ax.plot(x, mean, color=COLOR[m], lw=2, label=f"{LABEL[m]} (n={piv.shape[1]})" if show_n else LABEL[m])
-        if not show_n:
+        if not show_n and piv.shape[1] != 3:  # 3 seeds is the norm; label only exceptions (the labels hid markers)
             ax.text(0.98, 0.97 - 0.06 * methods.index(m), f"n={piv.shape[1]}", transform=ax.transAxes,
                     ha="right", va="top", fontsize=7, color=COLOR[m])
         if show_paper and (m, task) in PAPER_100K:
