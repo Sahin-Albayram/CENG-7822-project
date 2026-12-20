@@ -92,7 +92,9 @@ class SACAEAgent(SACAgent):
         loss.backward()
         self.encoder_opt.step()
         self.decoder_opt.step()
-        return {"rec_loss": rec_loss.detach(), "latent_loss": latent_loss.detach()}
+        # clone: mse_loss returns its scalar in a buffer as large as the image batch (32.5 MB), and the
+        # training loop keeps every metric until the next log line: 17 GB on walker (DIARY 2026-12-20).
+        return {"rec_loss": rec_loss.detach().clone(), "latent_loss": latent_loss.detach()}
 
     def update(self, batch, step):
         metrics = super().update(batch, step)

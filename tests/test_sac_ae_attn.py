@@ -46,6 +46,13 @@ def test_sac_ae_update_trains_encoder_and_decoder():
     assert torch.isfinite(m["rec_loss"]) and torch.isfinite(m["latent_loss"])
 
 
+def test_metrics_do_not_hold_image_sized_buffers():
+    """train.py keeps metrics for hundreds of updates; a scalar on an image-sized storage filled the GPU."""
+    for method in ("sac_ae", "drq_kp_ssl"):
+        m = make_agent(cfg(method), PIX, ACT, CPU).update(batch(), step=0)
+        assert {k: v.untyped_storage().nbytes() for k, v in m.items() if v.untyped_storage().nbytes() > 1024} == {}
+
+
 def test_sac_ae_reconstruction_improves_on_fixed_batch():
     torch.manual_seed(0)
     a = make_agent(cfg("sac_ae"), PIX, ACT, CPU)

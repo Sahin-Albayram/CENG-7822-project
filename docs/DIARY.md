@@ -298,4 +298,10 @@ weight on the body (trained agent's episode, 100 steps; about 21% at random): un
 have two separate peaks, e.g. a back foot and a front foot, and mu is their mean, in the empty space between. This
 supports the "possible reason" above; that it is also why the return is low is not shown. 4-5 of the 16 maps sit on the floor.
 
-**SAC-AE grid** (9 runs, seeds 1-3) started 14:50 on the user's go, as `sac_ae`.
+**SAC-AE grid** (9 runs, seeds 1-3), on the user's go. Started twice and stopped by the agent after ~3 minutes each:
+GPU memory reached 17 GB on the 16 GB card (4.6 GB in system RAM). Cause: the scalar from `F.mse_loss` keeps the
+image-sized buffer it was computed in (32.5 MB), and `train.py` keeps all metrics until the next log line (500 updates
+on walker). Fix: copy the scalar (`drl2/sac_ae.py`), so the maths is unchanged. Peak in a 250-update test: 8.9 GB and
+growing before, flat 0.8 GB after. Only SAC-AE logs an image-sized loss this way; finished runs are not affected.
+Regression test: `test_metrics_do_not_hold_image_sized_buffers`. The partial runs were set aside by the grid runner;
+the third start counts.
