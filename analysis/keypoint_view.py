@@ -44,11 +44,14 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("run_dir")
     p.add_argument("--ckpt", default="final.pt")
+    p.add_argument("--policy-ckpt", help="checkpoint that acts (default: --ckpt); use final.pt to compare "
+                                         "encoders on the same frames. Prints only, no figure.")
     p.add_argument("--steps", type=int, default=100, help="agent steps to measure")
     p.add_argument("--seed", type=int, default=3)
     args = p.parse_args()
     run = Path(args.run_dir)
     agent, cfg, make_eval_env = load_agent(run, args.ckpt)
+    actor = load_agent(run, args.policy_ckpt)[0] if args.policy_ckpt else agent
     enc, env = agent.critic.encoder, make_eval_env(args.seed)
     obs, shots, hits, area, kps = env.reset(), [], [], [], []
     show = set(np.linspace(5, args.steps - 1, 6).astype(int))
@@ -63,12 +66,14 @@ def main():
         kps.append(mu)
         if t in show:
             shots.append((t, obs[-3:].transpose(1, 2, 0), mu))
-        obs, *_ = env.step(agent.act(obs, sample=False))
+        obs, *_ = env.step(actor.act(obs, sample=False))
     hits, kps = np.array(hits), np.array(kps)
     print(f"{cfg['method']} {cfg['task']} {run.name} {args.ckpt}: {100 * hits.mean():.0f}% of keypoints on the body, "
           f"{100 * np.mean(area):.0f}% expected at random positions; spread {enc.spread(x):.2f}; "
           f"mean movement over time {kps.std(0).mean():.1f} px")
     print("on-body share per keypoint:", " ".join(f"{h:.2f}" for h in hits.mean(0)))
+    if args.policy_ckpt:
+        return
 
     fig, axes = plt.subplots(1, 6, figsize=(13, 2.6), dpi=150)
     colours = plt.cm.tab20(np.arange(enc.K) % 20)

@@ -433,7 +433,7 @@ Learned visual attention on top of DrQ/CURL: design to be decided with the user 
 only), augmentation type (shift vs. crop) — pick 1–2 with the user.
 
 **Update 2026-12-20 (user's decision).** The main extension is now the keypoint encoder
-(`drq_kp`, `drq_kp_ssl`). First step: cheetah-run, seed 1 only.
+(`drq_kp`, `drq_kp_ssl`). First step: cheetah-run, seed 1 only. Done: 184 and 243 against DrQ 450, 280, 323 (see DIARY).
 **If time allows:** also run the self-attention extension (`drq_attn`) on cartpole-swingup and
 cheetah-run only (6 runs, ~5 h, a guess). Mention it whenever the remaining runs are listed.
 

@@ -267,3 +267,27 @@ seeds on cheetah are 450, 280 and 323. The pilot only decides whether more seeds
   already had 38% on the body against 21% at random, because the body stands out from the background.
 - *Return*: below 280 (DrQ's worst seed) = warning sign; 280-450 = same range as DrQ; above 450 = promising.
 - *Self-supervised loss works* if `ssl_loss` falls clearly below 1.0 (1.0 = predicting no change).
+
+**Pilot result (same day, both runs exit 0, 2h07 each).** Return at 100k env steps, 10 episodes, one seed:
+
+| | 20k | 50k | 80k | 100k |
+|---|---|---|---|---|
+| `drq_kp` | 2 | 106 | 117 | **184** |
+| `drq_kp_ssl` | 116 | 231 | 267 | **243** |
+| DrQ seeds 1 / 2 / 3 | 1 / 0 / 0 | 173 / 225 / 194 | 403 / 254 / 274 | **450 / 280 / 323** |
+
+Read by the rules above:
+- *Return*: both below 280 = **warning sign for both**.
+- *Keypoints*: **rule not met.** On-body share 60% (`drq_kp`) and 55% (`drq_kp_ssl`) against 69% for `ckpt_0.pt`.
+  The rule was badly set: 1.5 x 69% is above 100%, so it could not be met. It was based on a trial with 38%.
+  `ckpt_0.pt` was also measured on its own episode, where the robot hardly moves. Repeated on the same frames
+  (trained agent acts, 3 episodes; `--policy-ckpt final.pt`): untrained 77-79%, trained 57-60% and 54-56%. So training
+  *lowered* the share; the failure does not come from the bad threshold.
+- *Self-supervised loss*: **met**, 0.65 at the end.
+
+What the pictures show: before training most keypoints are bunched on the torso; afterwards they spread out and move
+more (2.4-2.7 px -> 3.6-4.3 px), but many float in the empty space between the legs. Possible reason, not tested: the
+heatmaps stay wide (spread 0.35-0.44, where 0 is one point and 0.82 is uniform), and the mean of a wide heatmap that
+covers both legs lies between them.
+
+`drq_kp_ssl` was above `drq_kp` at every evaluation from 20k on, but with one seed this can be chance.
