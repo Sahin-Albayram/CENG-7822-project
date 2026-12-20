@@ -232,3 +232,38 @@ after seeing all results, so the variants are reported too, as a sensitivity che
 - Video paths in the entries above have moved accordingly: `state_sac/cheetah-run/seedN` from
   2026-12-15 is now `_sensitivity/state_sac_action_repeat1/cheetah-run/seedN`, and
   `_archive/state_sac_pixel_action_repeat/` is now `state_sac/`.
+
+---
+
+## 2026-12-20: Keypoint extension: a GPU fault found before the first run, and the pilot
+
+**What is new.** `drq_kp` (DrQ with spatial-softmax keypoints) and `drq_kp_ssl` (plus a loss that predicts
+the next image change). Formulas: `drl2/networks.py` KeypointEncoder and `drl2/drq_kp.py`.
+
+**Problem 1: NaN.** Training gave NaN at step 1 or 2, on the GPU only. Cause: `f @ heat.t()` is run by torch
+as one matrix product with more than 10^6 rows, and on machine A (ROCm 7.2.1) part of its output is never
+written, so whatever was in memory leaks in. Found by filling GPU memory with NaN, freeing it, and running
+each operation alone: only this product failed. **The operations DrQ uses passed the same test** (its full
+encoder, forward and backward, at batch 1024), so there is no sign that the finished runs are affected. Fix: a batched
+product (`torch.bmm`). Regression test: `DRL2_GPU_TESTS=1 pytest tests/test_drq_kp.py -k gpu`.
+
+**Problem 2: useless starting point.** With raw heatmaps and temperature 0.1 the softmax was almost uniform
+(spread 0.83, where uniform is 0.82), so all keypoints sat near the centre. Fix: standardise each heatmap,
+temperature 0.3 (spread 0.50).
+
+**Problem 3: the self-supervised loss learned nothing.** It stayed at exactly 1.000. The image changes are tiny
+numbers, so Adam's first steps overshot and the predictor fell back to "no change". Fix: predict the change
+divided by its rms (same loss, better scale). On real frames it then fell steadily, to 0.979 after 150 updates.
+
+**Cost.** Each frame is encoded separately: 0.36 s per update against 0.11 s for DrQ, ~2.4 h per cheetah run.
+
+**Pilot.** cheetah-run, seed 1, both variants. Cheetah because DrQ is far from the maximum there (351) while it is at
+843 on cartpole; walker has a wider spread between seeds (+-255) and takes twice as long.
+
+**How the pilot will be read (written before the runs).** One seed cannot show that a method is better: DrQ's own
+seeds on cheetah are 450, 280 and 323. The pilot only decides whether more seeds are worth running:
+- *Keypoints work* if the share on the body (`analysis/keypoint_view.py`) is at least 1.5 times that of the same
+  run's untrained encoder (`ckpt_0.pt`). Random positions are too easy a reference: in a trial, an untrained encoder
+  already had 38% on the body against 21% at random, because the body stands out from the background.
+- *Return*: below 280 (DrQ's worst seed) = warning sign; 280-450 = same range as DrQ; above 450 = promising.
+- *Self-supervised loss works* if `ssl_loss` falls clearly below 1.0 (1.0 = predicting no change).

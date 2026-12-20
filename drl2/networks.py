@@ -94,7 +94,10 @@ class Encoder(nn.Module):
             # Stop gradients at the conv output: the actor still trains its own fc + LayerNorm,
             # but not the shared conv layers [SAC-AE B.2, DrQ B.2].
             h = h.detach()
-        # LayerNorm then tanh: bounded, normalised 50-dim feature [SAC-AE B.2].
+        return self.head(h)
+
+    def head(self, h):
+        """fc, LayerNorm, then tanh: bounded, normalised 50-dim feature [SAC-AE B.2]."""
         return torch.tanh(self.ln(self.fc(h)))
 
     def copy_conv_weights_from(self, source):
@@ -165,6 +168,82 @@ class AttnEncoder(Encoder):
         self.patch_embed = source.patch_embed
         self.pos = source.pos
         self.ln1, self.ln2, self.attn, self.mlp = source.ln1, source.ln2, source.attn, source.mlp
+
+
+class KeypointEncoder(Encoder):
+    """Encoder that reduces each frame to K keypoints: where, how it moved, what it looks like
+    (Phase 10 extension, the students' idea). Spatial softmax as in Finn et al. 2016 ("Deep spatial
+    autoencoders for visuomotor learning"); position differences between frames as motion input.
+
+    Each of the 3 stacked frames I^tau goes through the SAME conv stack (3 input channels, not 9):
+      F^tau = convs(I^tau)                                   (C, 35, 35)
+      A_k   = sum_c W_kc F_c                                 K heatmaps (a 1x1 conv)
+      A_k   <- (A_k - mean) / std                            over the positions of each heatmap
+      p_k(i,j) = exp(A_k(i,j) / T_k) / sum exp(A_k / T_k)    softmax over the 35x35 positions
+      mu_k  = sum_ij p_k(i,j) (x_j, y_i)                     expected position, x and y in [-1, 1]
+      d_k^tau = mu_k^tau - mu_k^(tau-1)                      motion between frames
+      phi_k = sum_ij p_k(i,j) F^t(i,j)                       features at the keypoint, newest frame
+    h = [mu^t, s * d^t, s * d^(t-1), phi^t]  (6K + KC numbers) -> fc -> LayerNorm -> tanh (50-dim).
+
+    mu is a smooth function of the conv weights (d mu / d A(i) = p(i) (x(i) - mu) / T), so the
+    critic loss can move the keypoints by ordinary backprop; a hard argmax could not.
+    s (delta_scale) only brings d, a few hundredths per step, to the size of the other inputs.
+    T_k is learned (as log T_k). The trunk is tied between actor and critic, trained by the critic.
+    """
+
+    def __init__(self, obs_shape, feature_dim=50, num_layers=4, num_filters=32, conv_grad="native",
+                 conv_init="delta_orthogonal", num_keypoints=16, init_temp=0.3, delta_scale=10.0):
+        self.K, self.init_temp, self.delta_scale = num_keypoints, init_temp, delta_scale
+        self.n_frames = obs_shape[0] // 3
+        assert self.n_frames == 3 and obs_shape[0] == 9, "needs 3 stacked RGB frames"
+        self.num_filters = num_filters
+        super().__init__(obs_shape, feature_dim, num_layers, num_filters, conv_grad, conv_init)
+
+    def build_trunk_extra(self, obs_shape, num_filters, conv_grad):
+        # The convs see one RGB frame, so replace the 9-channel first conv of the base class.
+        self.convs[0] = make_conv(conv_grad, 3, num_filters, 3, stride=2)
+        with torch.no_grad():
+            h, w = self.conv_features(torch.zeros(1, 3, *obs_shape[1:])).shape[-2:]
+        self.heat = nn.Parameter(nn.init.orthogonal_(torch.empty(self.K, num_filters)))     # W_kc
+        self.log_temp = nn.Parameter(torch.full((self.K, 1), math.log(self.init_temp)))     # log T_k
+        ys, xs = torch.meshgrid(torch.linspace(-1, 1, h), torch.linspace(-1, 1, w), indexing="ij")
+        self.register_buffer("grid", torch.stack([xs.flatten(), ys.flatten()], -1), persistent=False)  # (N, 2)
+
+    def keypoints(self, obs):
+        """obs (B, 9, H, W) -> mu (B, 3, K, 2) oldest frame first, p (B, 3, K, N), F (B, 3, N, C)."""
+        b = obs.shape[0]
+        f = self.conv_features(obs.reshape(b * self.n_frames, 3, *obs.shape[2:]))
+        f = f.flatten(2).transpose(1, 2)                                        # (3B, N, C)
+        # bmm, not f @ heat.t(): torch turns the latter into ONE product with 3B*N > 10^6 rows, and on
+        # machine A (ROCm 7.2.1) that leaves part of the output unwritten, i.e. garbage or NaN
+        # (DIARY 2026-12-20; test_gpu_output_is_fully_written).
+        a = torch.bmm(f, self.heat.t().expand(f.shape[0], -1, -1)).transpose(1, 2)   # (3B, K, N)
+        # Standardise each heatmap: raw values differ by only ~0.01 at init, so the softmax would be
+        # almost uniform and every keypoint would sit at the image centre.
+        a = (a - a.mean(-1, keepdim=True)) / (a.var(-1, keepdim=True) + 1e-8).sqrt()
+        p = torch.softmax(a / self.log_temp.exp(), dim=-1)
+        mu = p @ self.grid                                                      # (3B, K, 2)
+        split = lambda x: x.reshape(b, self.n_frames, *x.shape[1:])
+        return split(mu), split(p), split(f)
+
+    def forward_conv(self, obs):
+        mu, p, f = self.keypoints(obs)
+        d = (mu[:, 1:] - mu[:, :-1]) * self.delta_scale                         # d^(t-1), d^t
+        phi = p[:, -1] @ f[:, -1]                                               # (B, K, C)
+        return torch.cat([mu[:, -1].flatten(1), d.flatten(1), phi.flatten(1)], dim=1)
+
+    @torch.no_grad()
+    def spread(self, obs):
+        """Mean standard deviation of p_k around mu_k (image half-width = 1). Diagnostic: about 0.82
+        means a uniform map (the 'keypoint' looks at nothing), near 0 a sharp point."""
+        mu, p, _ = self.keypoints(obs)
+        var = p[:, -1] @ self.grid.pow(2).sum(-1, keepdim=True) - mu[:, -1].pow(2).sum(-1, keepdim=True)
+        return var.clamp_min(0).sqrt().mean()
+
+    def copy_conv_weights_from(self, source):
+        """Tie the whole pre-fc trunk to `source` (same Parameter objects)."""
+        super().copy_conv_weights_from(source)
+        self.heat, self.log_temp = source.heat, source.log_temp
 
 
 class IdentityEncoder(nn.Module):

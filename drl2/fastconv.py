@@ -31,6 +31,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+CHUNK = 1024  # DrQ's largest batch (M x 512), so the existing methods still use a single chunk
+
+
 class _UnfoldGradConv2dFn(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, weight, bias, stride, padding):
@@ -47,10 +50,14 @@ class _UnfoldGradConv2dFn(torch.autograd.Function):
             grad_x = torch.nn.grad.conv2d_input(x.shape, weight, grad_out,
                                                 stride=ctx.stride, padding=ctx.padding)
         if ctx.needs_input_grad[1]:
-            b, c_out = grad_out.shape[:2]
-            cols = F.unfold(x, weight.shape[-2:], stride=ctx.stride, padding=ctx.padding)  # (B, C_in*k*k, L)
-            g = grad_out.reshape(b, c_out, -1)                                            # (B, C_out, L)
-            grad_w = torch.bmm(g, cols.transpose(1, 2)).sum(0).view_as(weight)
+            c_out = grad_out.shape[1]
+            grad_w = torch.zeros_like(weight)
+            # In chunks of CHUNK images: cols is 9x the size of x, and the keypoint encoder sends
+            # 3 x 1024 single frames at once. The sum over the batch is the same either way.
+            for xc, gc in zip(x.split(CHUNK), grad_out.split(CHUNK)):
+                cols = F.unfold(xc, weight.shape[-2:], stride=ctx.stride, padding=ctx.padding)  # (B, C_in*k*k, L)
+                g = gc.reshape(gc.shape[0], c_out, -1)                                         # (B, C_out, L)
+                grad_w += torch.bmm(g, cols.transpose(1, 2)).sum(0).view_as(weight)
         if ctx.has_bias and ctx.needs_input_grad[2]:
             grad_b = grad_out.sum(dim=(0, 2, 3))
         return grad_x, grad_w, grad_b, None, None
