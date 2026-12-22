@@ -377,3 +377,16 @@ Likely reason, not tested: phi comes from the newest frame only, while cov enter
 Limits: h alone is worse than pos on velocities, so the MLPs overfit with many inputs at this data size and part of a difference
 may be the MLP; one training seed per encoder; and a better read-out need not raise the return (State SAC has the exact state
 and got 242 here).
+
+**Two runs started on the user's go, one after the other:** `drq_km1` (3 tasks x 3 seeds), then `drq_kp_inv_cov` (cheetah-run,
+seed 1). `drq_kp_inv_cov` = `drq_kp_inv`, and the critic and actor also get the covariance of each heatmap and its change (144 more
+numbers); no peak height; the action prediction is unchanged. Checks: tests pass; on the GPU after NaN-poisoned memory all
+numbers are finite and equal the CPU's to 2e-4; 0.38 s/update, 8 GB (`drq_km1`: 0.085 s, 1.9 GB).
+
+How they will be read (written before the runs):
+- *`drq_km1`*: per task, share of the Pixel SAC -> DrQ gap closed by the shift alone, (km1 - pixel) / (DrQ - pixel), plus the single seeds.
+  At least 80% = the shift does most of it; at most 50% = averaging matters much. A task whose km1 and DrQ seeds overlap
+  shows no measurable effect of averaging (expected on walker, where DrQ's seeds are 525, 122, 738).
+- *`drq_kp_inv_cov`*: one seed, a hint only. Return: below 280 warning, 280-450 DrQ's range, above 450 promising. The
+  difference to `drq_kp_inv` (273) counts as a hint only if larger than 85, half the range of DrQ's seeds. Also repeat the read-out
+  check (`spread_check.py`): is h now better on velocities than h of `drq_kp_inv` (0.360)?

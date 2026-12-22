@@ -132,7 +132,7 @@ def test_update_equals_drq_update():
         assert torch.allclose(x, y, atol=2e-5)
 
 
-@pytest.mark.parametrize("method", ["drq_kp", "drq_kp_ssl", "drq_kp_inv"])
+@pytest.mark.parametrize("method", ["drq_kp", "drq_kp_ssl", "drq_kp_inv", "drq_kp_inv_cov"])
 def test_state_dict_roundtrip(method):
     a, b = agent(method), agent(method)
     b.load_state_dict(a.state_dict())
@@ -181,6 +181,48 @@ def test_variants_differ_only_in_the_ssl_loss():
     assert diff == {"method", "ssl_lambda", "ssl_hidden"}
     c = load_config("drq_kp_inv", [])
     assert {k for k in set(b) | set(c) if b.get(k) != c.get(k)} - {"_meta"} == {"method", "ssl_target"}
+    d = load_config("drq_kp_inv_cov", [])
+    assert {k for k in set(c) | set(d) if c.get(k) != d.get(k)} - {"_meta"} == {"method", "kp_cov"}
+
+
+def test_covariance_separates_one_peak_from_two():
+    """The worked example of the study: same mean, different spread. Also against torch.cov's definition."""
+    enc = KeypointEncoder(PIX, num_keypoints=3, use_cov=True)
+    side = 35
+    p = torch.zeros(1, 1, 3, side * side)
+    at = lambda row, col: row * side + col
+    p[0, 0, 0, at(17, 17)] = 1.0                                  # one peak in the middle
+    p[0, 0, 1, [at(17, 7), at(17, 27)]] = 0.5                     # two peaks, left and right
+    p[0, 0, 2, [at(7, 7), at(27, 27)]] = 0.5                      # two peaks on the diagonal
+    mu = p @ enc.grid
+    c, s2 = enc.covariance(mu, p)[0, 0], (10 / 17) ** 2           # 10 cells = 10/17 in [-1, 1] units
+    assert mu.abs().max() < 1e-6
+    assert torch.allclose(c, torch.tensor([[0, 0, 0], [s2, 0, 0], [s2, s2, s2]]), atol=1e-6)
+    q = torch.softmax(torch.randn(1, 1, 3, side * side), -1)
+    m = q @ enc.grid
+    x = enc.grid[None] - m[0, 0][:, None]                         # (K, N, 2), centred
+    full = torch.einsum("kn,kni,knj->kij", q[0, 0], x, x)
+    ref = torch.stack([full[:, 0, 0], full[:, 1, 1], full[:, 0, 1]], -1)
+    assert torch.allclose(enc.covariance(m, q)[0, 0], ref, atol=1e-5)
+
+
+def test_cov_is_appended_and_trains():
+    a, data = agent("drq_kp_inv_cov"), batch()
+    enc = a.critic.encoder
+    K = enc.K
+    assert enc.fc.in_features == 6 * K + 32 * K + 9 * K and a.predictor[0].in_features == 8 * K
+    obs = a.preprocess(data["obs"])
+    mu, p, f = enc.keypoints(obs)
+    h, c = enc.vector(mu, p, f), enc.covariance(mu, p)
+    enc.use_cov = False
+    assert torch.equal(h[:, : 38 * K], enc.vector(mu, p, f))      # the old part of h is unchanged
+    enc.use_cov = True
+    assert torch.allclose(h[:, 38 * K: 41 * K], c[:, 2].flatten(1))            # newest frame first
+    assert torch.allclose(h[:, 44 * K:], 10 * (c[:, 2] - c[:, 1]).flatten(1), atol=1e-5)
+    h[:, 38 * K:].pow(2).sum().backward()                         # through the covariance alone
+    assert torch.isfinite(enc.heat.grad).all() and enc.heat.grad.abs().sum() > 0
+    m = a.update(data, step=0)
+    assert all(torch.isfinite(m[k]) for k in ("critic_loss", "actor_loss", "ssl_loss"))
 
 
 def test_inverse_h_does_not_see_the_next_frame():

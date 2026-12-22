@@ -33,7 +33,7 @@ def make_encoder(cfg, obs_shape):
         return AttnEncoder(*args, attn_dim=cfg["attn_dim"], attn_heads=cfg["attn_heads"], patch=cfg["attn_patch"])
     if cfg.get("encoder_type", "conv") == "keypoint":   # configs/drq_kp.yaml, drq_kp_ssl.yaml, drq_kp_inv.yaml
         return KeypointEncoder(*args, num_keypoints=cfg["kp_num"], init_temp=cfg["kp_init_temp"],
-                               delta_scale=cfg["kp_delta_scale"])
+                               delta_scale=cfg["kp_delta_scale"], use_cov=cfg.get("kp_cov", False))
     return Encoder(*args)
 
 
@@ -212,7 +212,7 @@ def make_agent(cfg, obs_shape, action_shape, device):
     if cfg["method"] in ("drq", "drq_km1", "drq_attn"):
         from drl2.drq import DrQAgent  # local import: drq.py imports this module
         return DrQAgent(obs_shape, action_shape, cfg, device)
-    if cfg["method"] in ("drq_kp", "drq_kp_ssl", "drq_kp_inv"):
+    if cfg["method"] in ("drq_kp", "drq_kp_ssl", "drq_kp_inv", "drq_kp_inv_cov"):
         from drl2.drq_kp import DrQKeypointAgent
         return DrQKeypointAgent(obs_shape, action_shape, cfg, device)
     if cfg["method"] == "curl":

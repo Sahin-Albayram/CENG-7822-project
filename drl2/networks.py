@@ -189,11 +189,19 @@ class KeypointEncoder(Encoder):
     critic loss can move the keypoints by ordinary backprop; a hard argmax could not.
     s (delta_scale) only brings d, a few hundredths per step, to the size of the other inputs.
     T_k is learned (as log T_k). The trunk is tied between actor and critic, trained by the critic.
+
+    use_cov (configs/drq_kp_inv_cov.yaml) also gives the spread of each heatmap, its covariance
+      c_k = [var_x, var_y, cov_xy],   e.g. var_x = sum_ij p_k(i,j) (x_j - mu_kx)^2
+    as c^t, s * (c^t - c^(t-1)), s * (c^(t-1) - c^(t-2)) at the end of h (9K more numbers). One peak in
+    the middle and two peaks around it have the same mu but not the same c. An input, not a penalty.
+    Adopted from Monkey-Net (Siarohin et al. 2019, eq. 1) and B-KinD (Sun et al. 2022, sec. 3.3).
     """
 
     def __init__(self, obs_shape, feature_dim=50, num_layers=4, num_filters=32, conv_grad="native",
-                 conv_init="delta_orthogonal", num_keypoints=16, init_temp=0.3, delta_scale=10.0):
+                 conv_init="delta_orthogonal", num_keypoints=16, init_temp=0.3, delta_scale=10.0,
+                 use_cov=False):
         self.K, self.init_temp, self.delta_scale = num_keypoints, init_temp, delta_scale
+        self.use_cov = use_cov
         self.n_frames = obs_shape[0] // 3
         assert self.n_frames == 3 and obs_shape[0] == 9, "needs 3 stacked RGB frames"
         self.num_filters = num_filters
@@ -234,7 +242,18 @@ class KeypointEncoder(Encoder):
         """h of one observation from the keypoints() output of its 3 frames."""
         d = (mu[:, 1:] - mu[:, :-1]) * self.delta_scale                         # d^(t-1), d^t
         phi = p[:, -1] @ f[:, -1]                                               # (B, K, C)
-        return torch.cat([mu[:, -1].flatten(1), d.flatten(1), phi.flatten(1)], dim=1)
+        h = [mu[:, -1].flatten(1), d.flatten(1), phi.flatten(1)]
+        if self.use_cov:
+            c = self.covariance(mu, p)
+            h += [c[:, -1].flatten(1), ((c[:, 1:] - c[:, :-1]) * self.delta_scale).flatten(1)]
+        return torch.cat(h, dim=1)
+
+    def covariance(self, mu, p):
+        """(B, n, K, 3): var_x, var_y, cov_xy of each softmax map, as E[x^2] - E[x]^2 etc."""
+        gx, gy = self.grid.unbind(-1)
+        second = p @ torch.stack([gx * gx, gy * gy, gx * gy], -1)               # (B, n, K, 3)
+        mx, my = mu.unbind(-1)
+        return second - torch.stack([mx * mx, my * my, mx * my], -1)
 
     @torch.no_grad()
     def spread(self, obs):

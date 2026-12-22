@@ -28,6 +28,9 @@ arXiv:1705.05363); L_ssl of drq_kp_ssl does reward it. phi is left out on purpos
 readable from WHERE the keypoints are. 1.0 = always predicting the batch's mean action.
 Weak point: a_t was chosen from o_t, so g can guess part of it without looking at d^(t+1).
 
+  drq_kp_inv_cov   drq_kp_inv, and the critic and actor also get the covariance of each heatmap
+      (KeypointEncoder use_cov). The action prediction is unchanged: positions and motions only.
+
 The actor does not train the encoder (as in DrQ). No extra environment steps: the loss uses the
 replay batch that the critic already uses.
 

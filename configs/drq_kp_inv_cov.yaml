@@ -1,0 +1,14 @@
+# Extension (Phase 10): drq_kp_inv, and the critic and actor also get the spread (covariance) of each
+# keypoint heatmap and its change over time (KeypointEncoder use_cov). All else as drq_kp_inv.yaml.
+obs_type: pixels
+pad: 4
+drq_K: 2
+drq_M: 2
+encoder_type: keypoint
+kp_num: 16
+kp_init_temp: 0.3
+kp_delta_scale: 10.0
+kp_cov: true          # the only difference from drq_kp_inv
+ssl_target: action    # drq_kp_ssl predicts the image change instead
+ssl_lambda: 0.1       # weight of the self-supervised loss (as in drq_kp_ssl)
+ssl_hidden: 512       # hidden units of the predictor MLP (as in drq_kp_ssl)
