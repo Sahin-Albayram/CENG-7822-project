@@ -16,6 +16,18 @@ Choices:
   learned something) and lambda does not depend on how much the images move.
 - Frames t and t+1 get the SAME random shift. With independent shifts D would mostly show the shift.
 
+  drq_kp_inv   the same with another L_ssl: which action was taken? (inverse dynamics)
+
+      L_ssl = mean( (g(m_t) - a_t)^2 ) / var(a),
+      m_t = [mu^t, s d^(t-1), s d^t, s d^(t+1)]    keypoint positions and motions only
+
+An action is a torque, i.e. it changes the motion of the limbs: m_t holds the position, the motion
+before the action and the motion after it. Something the robot does not control says nothing about
+a_t, so following the background does not lower this loss (the argument of Pathak et al. 2017,
+arXiv:1705.05363); L_ssl of drq_kp_ssl does reward it. phi is left out on purpose: the action must be
+readable from WHERE the keypoints are. 1.0 = always predicting the batch's mean action.
+Weak point: a_t was chosen from o_t, so g can guess part of it without looking at d^(t+1).
+
 The actor does not train the encoder (as in DrQ). No extra environment steps: the loss uses the
 replay batch that the critic already uses.
 
@@ -41,12 +53,15 @@ class DrQKeypointAgent(DrQAgent):
     def __init__(self, obs_shape, action_shape, cfg, device):
         super().__init__(obs_shape, action_shape, cfg, device)
         self.ssl_lambda = cfg["ssl_lambda"]
+        self.inverse = cfg.get("ssl_target", "image") == "action"     # drq_kp_inv
         self.predictor = None
         if self.ssl_lambda > 0:
             enc = self.critic.encoder
-            self.predictor = mlp(enc.fc.in_features + action_shape[0], cfg["ssl_hidden"], 42 * 42, depth=1).to(device)
+            n_in, n_out = ((8 * enc.K, action_shape[0]) if self.inverse
+                           else (enc.fc.in_features + action_shape[0], 42 * 42))
+            self.predictor = mlp(n_in, cfg["ssl_hidden"], n_out, depth=1).to(device)
             self.predictor.apply(weight_init)
-            nn.init.zeros_(self.predictor[-1].weight)  # starts at "no change", loss 1.0 (random: ~300)
+            nn.init.zeros_(self.predictor[-1].weight)  # starts at 0 ("no change"), loss ~1.0 (random: ~300)
             self.predictor_opt = torch.optim.Adam(self.predictor.parameters(), lr=cfg["lr"])
 
     def ssl_loss(self, h, action, frame, next_frame):
@@ -55,6 +70,12 @@ class DrQKeypointAgent(DrQAgent):
         # g predicts D / rms(D), i.e. numbers of size ~1. Predicting D itself (~0.01) made Adam's first
         # steps overshoot, and g then stayed at "no change" for good.
         return F.mse_loss(pred, target / target.pow(2).mean().sqrt().clamp_min(1e-4))
+
+    def inverse_loss(self, mu, action):
+        """mu (B, 4, K, 2): keypoints of the 3 frames of o_t and of the next frame."""
+        d = (mu[:, 1:] - mu[:, :-1]) * self.critic.encoder.delta_scale
+        pred = self.predictor(torch.cat([mu[:, 2].flatten(1), d.flatten(1)], dim=-1))
+        return F.mse_loss(pred, action) / action.var(0, unbiased=False).mean().clamp_min(1e-4)
 
     def update_critic_views(self, views, action, target_q):
         """(1/M) sum_m [ L_critic(view m) + lambda * L_ssl(view m) ], one backward pass per view.
@@ -69,13 +90,17 @@ class DrQKeypointAgent(DrQAgent):
         logs = []
         for view in views.chunk(self.M):                      # (B, 12, H, W): obs stack + next frame
             obs, next_frame = view[:, :-3], view[:, -3:]
-            h = enc.forward_conv(obs)
+            if self.inverse:  # all 4 frames in one pass; h uses the first 3 only (no look into the future)
+                mu, p, f = enc.keypoints(view)
+                h = enc.vector(mu[:, :3], p[:, :3], f[:, :3])
+            else:
+                h = enc.forward_conv(obs)
             za = torch.cat([enc.head(h), action], dim=-1)
             q1, q2 = self.critic.Q1(za), self.critic.Q2(za)
             critic_loss = F.mse_loss(q1, target_q) + F.mse_loss(q2, target_q)
             loss, log = critic_loss, {"critic_loss": critic_loss.detach(), "q_mean": q1.detach().mean()}
             if self.predictor is not None:
-                ssl = self.ssl_loss(h, action, obs[:, -3:], next_frame)
+                ssl = self.inverse_loss(mu, action) if self.inverse else self.ssl_loss(h, action, obs[:, -3:], next_frame)
                 loss, log["ssl_loss"] = critic_loss + self.ssl_lambda * ssl, ssl.detach()
             (loss / self.M).backward()
             logs.append(log)

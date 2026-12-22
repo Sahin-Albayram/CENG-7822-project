@@ -210,9 +210,10 @@ class KeypointEncoder(Encoder):
         self.register_buffer("grid", torch.stack([xs.flatten(), ys.flatten()], -1), persistent=False)  # (N, 2)
 
     def keypoints(self, obs):
-        """obs (B, 9, H, W) -> mu (B, 3, K, 2) oldest frame first, p (B, 3, K, N), F (B, 3, N, C)."""
-        b = obs.shape[0]
-        f = self.conv_features(obs.reshape(b * self.n_frames, 3, *obs.shape[2:]))
+        """obs (B, 3n, H, W), n frames -> mu (B, n, K, 2) oldest frame first, p (B, n, K, N), F (B, n, N, C).
+        n = 3 for an observation; drq_kp_inv passes 4 (observation + next frame)."""
+        b, n = obs.shape[0], obs.shape[1] // 3
+        f = self.conv_features(obs.reshape(b * n, 3, *obs.shape[2:]))
         f = f.flatten(2).transpose(1, 2)                                        # (3B, N, C)
         # bmm, not f @ heat.t(): torch turns the latter into ONE product with 3B*N > 10^6 rows, and on
         # machine A (ROCm 7.2.1) that leaves part of the output unwritten, i.e. garbage or NaN
@@ -223,11 +224,14 @@ class KeypointEncoder(Encoder):
         a = (a - a.mean(-1, keepdim=True)) / (a.var(-1, keepdim=True) + 1e-8).sqrt()
         p = torch.softmax(a / self.log_temp.exp(), dim=-1)
         mu = p @ self.grid                                                      # (3B, K, 2)
-        split = lambda x: x.reshape(b, self.n_frames, *x.shape[1:])
+        split = lambda x: x.reshape(b, n, *x.shape[1:])
         return split(mu), split(p), split(f)
 
     def forward_conv(self, obs):
-        mu, p, f = self.keypoints(obs)
+        return self.vector(*self.keypoints(obs))
+
+    def vector(self, mu, p, f):
+        """h of one observation from the keypoints() output of its 3 frames."""
         d = (mu[:, 1:] - mu[:, :-1]) * self.delta_scale                         # d^(t-1), d^t
         phi = p[:, -1] @ f[:, -1]                                               # (B, K, C)
         return torch.cat([mu[:, -1].flatten(1), d.flatten(1), phi.flatten(1)], dim=1)

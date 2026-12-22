@@ -132,7 +132,7 @@ def test_update_equals_drq_update():
         assert torch.allclose(x, y, atol=2e-5)
 
 
-@pytest.mark.parametrize("method", ["drq_kp", "drq_kp_ssl"])
+@pytest.mark.parametrize("method", ["drq_kp", "drq_kp_ssl", "drq_kp_inv"])
 def test_state_dict_roundtrip(method):
     a, b = agent(method), agent(method)
     b.load_state_dict(a.state_dict())
@@ -179,6 +179,55 @@ def test_variants_differ_only_in_the_ssl_loss():
     a, b = load_config("drq_kp", []), load_config("drq_kp_ssl", [])
     diff = {k for k in set(a) | set(b) if a.get(k) != b.get(k)} - {"_meta"}
     assert diff == {"method", "ssl_lambda", "ssl_hidden"}
+    c = load_config("drq_kp_inv", [])
+    assert {k for k in set(b) | set(c) if b.get(k) != c.get(k)} - {"_meta"} == {"method", "ssl_target"}
+
+
+def test_inverse_h_does_not_see_the_next_frame():
+    """The critic's input must not depend on the next frame, only the action prediction may."""
+    enc = agent("drq_kp_inv").critic.encoder
+    obs, nxt = torch.rand(2, *PIX), torch.rand(2, 3, 84, 84)
+    mu, p, f = enc.keypoints(torch.cat([obs, nxt], 1))
+    assert mu.shape == (2, 4, 16, 2)
+    assert torch.allclose(enc.vector(mu[:, :3], p[:, :3], f[:, :3]), enc.forward_conv(obs), atol=1e-5)
+    assert torch.allclose(mu[:, 1:], enc.keypoints(torch.cat([obs[:, 3:], nxt], 1))[0], atol=1e-5)
+
+
+def test_inverse_trains_trunk_and_predictor():
+    a, b = agent("drq_kp_inv"), batch()
+    a.update(b, step=1)
+    a.critic.zero_grad(set_to_none=True)
+    x = a.preprocess(torch.cat([b["obs"], b["next_obs"][:, -3:]], 1))
+    a.inverse_loss(a.critic.encoder.keypoints(x)[0], b["action"]).backward()
+    assert a.critic.encoder.heat.grad.abs().sum() > 0 and a.critic.encoder.convs[0].weight.grad.abs().sum() > 0
+    w = a.predictor[0].weight.detach().clone()
+    m = a.update(b, step=0)
+    assert torch.isfinite(m["ssl_loss"]) and not torch.equal(w, a.predictor[0].weight)
+
+
+def test_inverse_loss_finds_the_controlled_spot():
+    """The next frame shows a spot moved by the action: the loss must fall far below 1 (= mean action),
+    and must not when the action has nothing to do with the motion."""
+    def final_loss(controlled):
+        torch.manual_seed(0)
+        a = agent("drq_kp_inv", drq_M=1, drq_K=1)
+        opt = torch.optim.Adam([*a.critic.encoder.parameters(), *a.predictor.parameters()], lr=1e-3)
+        def data(n=8):
+            col, move = torch.randint(25, 50, (n,)), torch.randint(-6, 7, (n, 2))
+            x = torch.stack([torch.cat([spot(c, 40)] * 3 + [spot(c + m[0], 40 + m[1])])
+                             for c, m in zip(col.tolist(), move.tolist())])
+            return x, (move / 6.0 if controlled else torch.rand(n, 2) * 2 - 1)
+        for _ in range(60):
+            x, act = data()
+            loss = a.inverse_loss(a.critic.encoder.keypoints(x)[0], act)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        with torch.no_grad():
+            x, act = data(64)
+            return a.inverse_loss(a.critic.encoder.keypoints(x)[0], act).item()
+    assert final_loss(True) < 0.6
+    assert final_loss(False) > 0.8
 
 
 def test_ssl_loss_falls_below_no_change():

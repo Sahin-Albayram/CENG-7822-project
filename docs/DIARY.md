@@ -311,3 +311,26 @@ cartpole 280 +- 38 (published 276 +- 38), walker 404 +- 81 (395 +- 58), cheetah 
 from DrQ T1. All three agree with the published ones. IQM 0.304 [0.286, 0.346]: above Pixel SAC (0.169), below CURL (0.514) and
 DrQ (0.574). Measured times: cartpole 11 min, cheetah 23 min, walker 47 min. With this all five planned methods are
 complete at 3 seeds x 3 tasks. Open: cheetah "gap closed" values above 1 only reflect our low State SAC there (242).
+
+## 2026-12-22: Third keypoint variant: predict the action (`drq_kp_inv`)
+
+**Why.** The loss of `drq_kp_ssl` predicts the image change, so it would reward keypoints for following a moving
+background. Predicting which action was taken (inverse dynamics, the argument of Pathak et al. 2017) does not: only
+what the robot controls helps. The user asked for this variant and one test run (cheetah-run, seed 1).
+
+**What.** g gets only keypoint positions and motions (3 frames of o_t plus the next frame), not the features phi, so the
+action must be readable from where the keypoints are. The critic never sees the next frame (tested). Everything else,
+including lambda = 0.1, is as in `drq_kp_ssl`.
+
+**Checks before the run.** The loss falls when an artificial spot is moved by the action and stays near 1 when the action is
+unrelated. On real cheetah frames with random actions it fell from 1.00 to 0.71 in 150 updates. No NaN, 8 GB, 0.38 s per
+update. The weighted gradient of the new loss in the trunk was 0.3 to 2.6 times the critic's in this early phase, where
+the critic loss is tiny; not tuned.
+
+**How the run will be read (written before the run).** One seed again, so only a hint:
+- *Loss works* if `ssl_loss` ends clearly below 1.0 AND rises when the next frame's keypoints are replaced by the current
+  ones (otherwise g only guesses the policy).
+- *Keypoints on the robot* (main question): heat on the body, trained agent's own episodes, eval seeds 3-5. Better if at
+  least 85%, against 76% (`drq_kp`) and 74% (`drq_kp_ssl`), which were measured on seed 3 only and will be measured again.
+- *Return*: the same bands as on 2026-12-20: below 280 warning, 280-450 DrQ's range, above 450 promising.
+- The background is clean here, so this run cannot show robustness to a noisy background.
