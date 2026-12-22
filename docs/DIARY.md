@@ -334,3 +334,26 @@ the critic loss is tiny; not tuned.
   least 85%, against 76% (`drq_kp`) and 74% (`drq_kp_ssl`), which were measured on seed 3 only and will be measured again.
 - *Return*: the same bands as on 2026-12-20: below 280 warning, 280-450 DrQ's range, above 450 promising.
 - The background is clean here, so this run cannot show robustness to a noisy background.
+
+**Result** (exit 0, 16:47-19:21, commit 12b6d56). One seed, cheetah-run seed 1, return at 100k env steps:
+
+| Method | Return | Heat on body (eval seeds 3 / 4 / 5) | Keypoints on body | Maps with >= 85% / < 20% of heat on body |
+|---|---|---|---|---|
+| untrained encoder (frames of the `drq_kp_inv` agent) | - | 65 / 64 / 65% | 78 / 77 / 78% | 9 / 5-6 |
+| `drq_kp` | 184 | 76 / 76 / 76% | 60 / 58 / 57% | 11 / 2 |
+| `drq_kp_ssl` | 243 | 74 / 75 / 74% | 55 / 56 / 54% | 11 / 3 |
+| `drq_kp_inv` | **273** | 73 / 75 / 73% | 60 / 78 / 62% | 11-12 / 4 |
+| DrQ seeds 1 / 2 / 3 | 450 / 280 / 323 | - | - | - |
+
+Read by the rules above:
+- *Loss works*: **met.** `ssl_loss` ends at 0.16 on replay batches. With the final policy (`analysis/inverse_check.py`, 10
+  episodes, sampled actions) it is 0.29, and 1.42 with the next frame frozen. Frozen inputs are unusual for g, so part of that
+  rise is not evidence. Fairer test: new MLPs trained with / without the motion after the action score 0.31 / 0.45 on unseen
+  episodes. So the motion is used, but most of the action can be guessed from the current pose (the weak point expected).
+- *Keypoints on the robot*: **not met.** 73-75%, not 85%, and no better than the other two variants. The 78% of
+  keypoints on eval seed 4 comes from the pose: there the robot has fallen on its nose and the keypoints bunch around it.
+- *Return*: 273 = **warning band** (below 280).
+
+The heatmaps are split: 11 of 16 lie almost fully on the body, 4 lie on the floor or background. The new loss has no term
+that pushes a map off the background; g can simply ignore a useless map. Maps on both a front and a back limb
+(k = 0, 3) still give a mean in the empty space. The variants' order (184 < 243 < 273) is within the spread of DrQ's seeds.

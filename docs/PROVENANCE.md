@@ -28,6 +28,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `drl2/drq_kp.py`, `configs/drq_kp.yaml`, `configs/drq_kp_ssl.yaml`, `configs/drq_kp_inv.yaml` | written by AI agent | keypoint extension; the idea (find the important parts, use their position and past, then build features) is the students' |
 | `analysis/keypoint_view.py` | written by AI agent | keypoints drawn on frames, share of keypoints on the body |
 | `analysis/heatmap_view.py` | written by AI agent | softmax heatmaps of the keypoint encoder, share of heat on the body |
+| `analysis/inverse_check.py` | written by AI agent | does the action predictor of `drq_kp_inv` use the motion, or guess the policy? |
 | `configs/state_sac_norm.yaml` | written by AI agent | State SAC with normalised inputs (diagnostic) |
 | `scripts/run_phase8_10.ps1` | written by AI agent | queue for the Phase 8 / 10 runs |
 | `drl2/evaluate.py` | written by AI agent | deterministic eval, 256x256 video with return overlay |
