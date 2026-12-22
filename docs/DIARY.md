@@ -357,3 +357,23 @@ Read by the rules above:
 The heatmaps are split: 11 of 16 lie almost fully on the body, 4 lie on the floor or background. The new loss has no term
 that pushes a map off the background; g can simply ignore a useless map. Maps on both a front and a back limb
 (k = 0, 3) still give a mean in the empty space. The variants' order (184 < 243 < 273) is within the spread of DrQ's seeds.
+
+**Would the spread of the heatmaps help? CPU check, no training (`analysis/spread_check.py`).** Adopted idea: Monkey-Net
+(Siarohin et al. 2019, arXiv:1812.08861) and B-KinD (Sun et al. 2022, arXiv:2112.05121) use the covariance of the keypoint heatmap;
+B-KinD also uses the peak height. Small MLPs read the true joint angles and velocities from the keypoint vector. 6000 frames,
+the same for all encoders, 4 folds by episode. Error = MSE / variance (1 = predicting the mean):
+
+| Joint angles / velocities | pos | pos+cov | pos+cov+peak | h (with phi) | h+cov | h+cov+peak |
+|---|---|---|---|---|---|---|
+| `drq_kp` | .340 / .371 | .296 / .366 | .292 / .390 | .193 / .408 | .194 / .365 | .200 / .369 |
+| `drq_kp_ssl` | .343 / .376 | .277 / .347 | .267 / .348 | .175 / .385 | .167 / .331 | .186 / .341 |
+| `drq_kp_inv` | .273 / .335 | .208 / .313 | .219 / .327 | .160 / .360 | .143 / .314 | .155 / .312 |
+| untrained | .905 / .850 | .665 / .692 | .665 / .686 | .865 / .849 | .670 / .698 | .670 / .710 |
+
+Rule (in the script, written before the run): with phi, at least 10% lower angle or velocity error on average over the three trained
+encoders, and lower for each. **Met by cov, through the velocities**: -11%, -14%, -13% (lower in all 12 encoder-fold pairs).
+Angles: only -5% on average and not for `drq_kp`, so phi already holds most of that. The peak height adds nothing useful.
+Likely reason, not tested: phi comes from the newest frame only, while cov enters with its change over time.
+Limits: h alone is worse than pos on velocities, so the MLPs overfit with many inputs at this data size and part of a difference
+may be the MLP; one training seed per encoder; and a better read-out need not raise the return (State SAC has the exact state
+and got 242 here).

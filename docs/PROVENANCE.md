@@ -29,6 +29,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `analysis/keypoint_view.py` | written by AI agent | keypoints drawn on frames, share of keypoints on the body |
 | `analysis/heatmap_view.py` | written by AI agent | softmax heatmaps of the keypoint encoder, share of heat on the body |
 | `analysis/inverse_check.py` | written by AI agent | does the action predictor of `drq_kp_inv` use the motion, or guess the policy? |
+| `analysis/spread_check.py` | written by AI agent | can joint angles and velocities be read better with the covariance / peak height of the heatmaps? |
 | `configs/state_sac_norm.yaml` | written by AI agent | State SAC with normalised inputs (diagnostic) |
 | `scripts/run_phase8_10.ps1` | written by AI agent | queue for the Phase 8 / 10 runs |
 | `drl2/evaluate.py` | written by AI agent | deterministic eval, 256x256 video with return overlay |
