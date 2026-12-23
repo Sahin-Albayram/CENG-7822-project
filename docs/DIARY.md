@@ -448,3 +448,26 @@ Both exit 0 (07:24-12:34), commit 33292c7, clean tree. Return at 100k on cheetah
 - Heat on the body (eval seed 3): seed 2 85%, seed 3 63% (untrained 64-65%). Seed 2 has the highest share and a low return, so heat on the body does not
   go with return here.
 - Not tested: whether the bottleneck (keypoints instead of the full feature map), the extra loss or the short training is the reason.
+
+### CPU check: how much does a small shift of the image change the critic's value? (`analysis/shift_check.py`)
+
+Question from the user: does DrQ work because the shift stops the encoder from overfitting? No training; the saved final models, 600 common states per task,
+8 random shifts of up to 4 px. Sensitivity = RMS change of Q under a shift / std of Q over states (mean of 3 seeds [each seed]):
+
+| | cartpole | walker | cheetah |
+|---|---|---|---|
+| Pixel SAC (no shift) | 0.93 [0.78 0.94 1.06] | 0.86 [0.79 1.14 0.64] | 0.55 [0.59 0.48 0.58] |
+| SAC-AE (no shift) | 0.88 [0.98 0.82 0.85] | 0.87 [1.00 0.85 0.77] | 0.55 [0.53 0.57 0.56] |
+| DrQ, shift only | 0.08 [0.07 0.08 0.08] | 0.15 [0.18 0.19 0.08] | 0.06 [0.06 0.05 0.07] |
+| DrQ | 0.08 [0.08 0.09 0.07] | 0.13 [0.07 0.11 0.20] | 0.05 [0.05 0.05 0.06] |
+| keypoints + action prediction | | | 0.01 [0.01 0.01 0.01] |
+
+- Rule (in the script, written before the run) **met on all three tasks**: every Pixel SAC seed is above every seed of the two shift-trained methods.
+- The ratio mixes two things. RMS change of Q alone, Pixel SAC against DrQ: 6.5 / 4.6 cartpole, 4.2 / 1.6 walker, 6.6 / 0.85 cheetah. On cartpole most of the
+  difference is that DrQ separates states much better (std of Q 56 against 7), not that its Q moves less.
+- On the frames of the model's own method only, the order stays (Pixel SAC 0.87 / 0.88 / 0.78, DrQ 0.10 / 0.29 / 0.23).
+- One shift is enough: `drq_km1` equals DrQ, so averaging adds no further tolerance to shifts here.
+- **Tolerance to shifts does not decide the return by itself.** SAC-AE is as sensitive as Pixel SAC but gets 299 on cheetah (Pixel SAC 168); the keypoint
+  agent is the least sensitive and gets 215 (DrQ 351). Why the keypoint critic is that insensitive was not examined.
+- Limits: DrQ was trained to ignore shifts, so its low value is expected. This is not a direct measure of overfitting, which would need the replay buffers (not saved).
+- `load_agent` now treats a missing `normalize_obs` in the older saved configs as off, as they were trained. The check takes about 5 min.

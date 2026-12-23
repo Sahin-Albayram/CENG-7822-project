@@ -77,6 +77,7 @@ def load_agent(run_dir, ckpt="final.pt", device="cpu"):
 
     cfg = yaml.safe_load(open(Path(run_dir) / "config.yaml"))
     cfg.pop("_meta", None)
+    cfg.setdefault("normalize_obs", False)   # option added after the first runs; they had none
 
     def make_eval_env(seed):
         return make_env(cfg["task"], seed, obs_type=cfg["obs_type"], image_size=cfg["render_size"],
