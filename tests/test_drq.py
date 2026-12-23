@@ -61,3 +61,14 @@ def test_act_is_not_augmented():
     o = torch.randint(0, 256, PIX, dtype=torch.uint8).numpy()
     a1, a2 = agent.act(o, sample=False), agent.act(o, sample=False)
     assert (a1 == a2).all()  # deterministic eval action: no random shift inside act()
+
+
+def test_drq_cutout_differs_from_drq_only_in_the_views():
+    a, b = cfg("drq"), cfg("drq_cutout")
+    assert {k for k in b if a.get(k) != b[k]} == {"method", "cutout_p"}
+    agent = make_agent(b, PIX, ACT, torch.device("cpu"))
+    assert isinstance(agent, DrQAgent)
+    v = agent.views(torch.full((64, *PIX), 255, dtype=torch.uint8), 2)
+    black = (v == 0).flatten(1).any(1)
+    assert 0.3 < black.float().mean() < 0.7 and not torch.equal(black[:64], black[64:])
+    assert torch.isfinite(agent.update(pixel_batch(), step=0)["critic_loss"])

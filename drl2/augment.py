@@ -4,6 +4,7 @@ over the batch. They work on uint8 or float tensors.
 random_shift  DrQ (Kostrikov et al. 2020, sec. 3.1): replicate-pad by `pad`, then crop back to the
               original size at a random offset. Equivalent to shifting the image by up to +-pad
               pixels, with the border pixels repeated.
+random_cutout DrQ App. E: with probability p, one random rectangle of the image is set to 0 (black).
 random_crop   CURL (Laskin et al. 2020, sec. 4.4): crop a random out x out window (100 -> 84).
 center_crop   CURL at act/eval time: the deterministic central window.
 
@@ -34,6 +35,26 @@ def random_shift(x, pad=4):
     top = torch.randint(0, 2 * pad + 1, (b,), device=x.device) - pad
     left = torch.randint(0, 2 * pad + 1, (b,), device=x.device) - pad
     return _crop(x, top, left, h, w)
+
+
+def random_cutout(x, p=0.5, scale=(0.02, 0.33), ratio=(0.3, 3.3)):
+    """DrQ App. E "cutout" = kornia RandomErasing(p=0.5) with its defaults: a black box whose area is a fraction
+    U(scale) of the image and whose height/width ratio is U(ratio), cut to the image size, at a random place inside it.
+    One box per sample, the same in all channels, so all 3 stacked frames lose the same region (no fake motion)."""
+    if p == 0:
+        return x
+    b, _, h, w = x.shape
+    u = torch.rand(5, b, device=x.device)
+    area = (scale[0] + (scale[1] - scale[0]) * u[0]) * h * w
+    r = ratio[0] + (ratio[1] - ratio[0]) * u[1]
+    bh = (area * r).sqrt().round().clamp(1, h)
+    bw = (area / r).sqrt().round().clamp(1, w)
+    top, left = (u[2] * (h - bh + 1)).floor(), (u[3] * (w - bw + 1)).floor()
+    rows, cols = torch.arange(h, device=x.device), torch.arange(w, device=x.device)
+    in_row = (rows >= top[:, None]) & (rows < (top + bh)[:, None])                 # (B, H)
+    in_col = (cols >= left[:, None]) & (cols < (left + bw)[:, None])               # (B, W)
+    box = in_row[:, :, None] & in_col[:, None, :] & (u[4] < p)[:, None, None]      # (B, H, W)
+    return x.masked_fill(box[:, None], 0)
 
 
 def random_crop(x, out=84):

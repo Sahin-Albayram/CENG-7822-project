@@ -209,7 +209,7 @@ def make_agent(cfg, obs_shape, action_shape, device):
     """Pick the agent class for cfg['method']. More methods are added phase by phase."""
     if cfg["method"] in ("state_sac", "state_sac_norm", "pixel_sac"):
         return SACAgent(obs_shape, action_shape, cfg, device)
-    if cfg["method"] in ("drq", "drq_km1", "drq_attn"):
+    if cfg["method"] in ("drq", "drq_km1", "drq_attn", "drq_cutout"):
         from drl2.drq import DrQAgent  # local import: drq.py imports this module
         return DrQAgent(obs_shape, action_shape, cfg, device)
     if cfg["method"] in ("drq_kp", "drq_kp_ssl", "drq_kp_inv", "drq_kp_inv_cov"):

@@ -471,3 +471,18 @@ Question from the user: does DrQ work because the shift stops the encoder from o
   agent is the least sensitive and gets 215 (DrQ 351). Why the keypoint critic is that insensitive was not examined.
 - Limits: DrQ was trained to ignore shifts, so its low value is expected. This is not a direct measure of overfitting, which would need the replay buffers (not saved).
 - `load_agent` now treats a missing `normalize_obs` in the older saved configs as off, as they were trained. The check takes about 5 min.
+
+### Next, on the user's go: `drq_cutout` = DrQ + partial masking, cheetah-run, seeds 1-3 (about 2.4 h)
+
+Question: DrQ's shift stops the encoder from relying on exact pixels. Does also hiding a part of the image add something?
+- Each view is shifted as in DrQ, then with probability 0.5 loses one black box (2-33% of the image, the same place in all 3 frames). These are the cutout
+  settings of DrQ App. E (kornia RandomErasing(p=0.5) defaults). `cutout_p` is the only setting that differs from DrQ. Target and critic views, and the actor's
+  view, are all cut; acting is not.
+- Known before: cutout alone is much weaker than crop (RAD Fig. 2a, walker 500k: 215 against 920), crop then cutout 855. DrQ App. E finds shifts best. No published
+  shift + cutout result at 100k on cheetah was found.
+- Checks: all tests pass (one new test was too strict and was corrected, not the code); GPU 0.102 s/update against 0.100 for DrQ, 3.7 GB.
+
+How it will be read (written before the runs), against DrQ's seeds 450 / 280 / 323:
+- All three seeds above 450: better than DrQ. All three below 280: worse. Otherwise the ranges overlap and no difference is shown.
+- Also report mean +- std, the mean of the ten evaluations (DrQ 244 / 148 / 164), and Pixel SAC (181 / 187 / 135) as the floor.
+- My expectation: about equal to DrQ or a little lower.

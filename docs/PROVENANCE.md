@@ -25,6 +25,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `drl2/curl.py` | written by AI agent | CURL: bilinear InfoNCE head, momentum key encoder, 100->84 crops |
 | `drl2/sac_ae.py` | written by AI agent | SAC-AE: decoder, 5-bit target, latent penalty, AE optimisers |
 | `configs/drq_km1.yaml`, `configs/drq_attn.yaml` | written by AI agent | Phase 10 ablation (K=M=1) and self-attention extension configs |
+| `configs/drq_cutout.yaml`, `random_cutout` in `drl2/augment.py` | written by AI agent | DrQ + partial masking (cutout); trying it was the student's suggestion |
 | `drl2/drq_kp.py`, `configs/drq_kp.yaml`, `configs/drq_kp_ssl.yaml`, `configs/drq_kp_inv.yaml`, `configs/drq_kp_inv_cov.yaml` | written by AI agent | keypoint extension; the idea (find the important parts, use their position and past, then build features) is the students' |
 | `analysis/keypoint_view.py` | written by AI agent | keypoints drawn on frames, share of keypoints on the body |
 | `analysis/heatmap_view.py` | written by AI agent | softmax heatmaps of the keypoint encoder, share of heat on the body |

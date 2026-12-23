@@ -2,7 +2,7 @@
 
 import torch
 
-from drl2.augment import center_crop, random_crop, random_shift
+from drl2.augment import center_crop, random_crop, random_cutout, random_shift
 
 
 def test_shapes_and_dtype():
@@ -54,3 +54,28 @@ def test_random_crop_is_a_window_of_the_input():
         top, left = divmod(int(y[i, 0, 0, 0].item()), 100)
         assert 0 <= top <= 16 and 0 <= left <= 16
         assert torch.equal(y[i, 0], x[i, 0, top:top + 84, left:left + 84])
+
+
+def test_random_cutout_is_one_black_box_shared_by_all_frames():
+    torch.manual_seed(0)
+    x = torch.randint(1, 256, (2000, 9, 84, 84), dtype=torch.uint8)     # no zeros before the cutout
+    y = random_cutout(x, p=0.5)
+    gone = y == 0
+    assert y.shape == x.shape and y.dtype == torch.uint8 and torch.equal(y[~gone], x[~gone])
+    assert torch.equal(gone, gone[:, :1].expand_as(gone))               # same region in every channel
+    m = gone[:, 0]
+    rows, cols, n = m.any(2).sum(1), m.any(1).sum(1), m.sum((1, 2))
+    assert torch.equal(rows * cols, n)                                  # a full rectangle: rows x cols pixels, no holes
+    hit = n > 0
+    assert 0.45 < hit.float().mean() < 0.55
+    frac = n[hit] / 84**2
+    assert 0.015 < frac.min() < 0.04 and 0.28 < frac.max() < 0.34 and 0.16 < frac.mean() < 0.19
+    centre = (m[hit].float().mean(0))
+    edges = torch.stack([centre[0].max(), centre[-1].max(), centre[:, 0].max(), centre[:, -1].max()])
+    assert centre[42, 42] > edges.max() and edges.min() > 0             # boxes reach all four edges, the middle is hidden most often
+
+
+def test_random_cutout_off_draws_no_random_numbers():
+    x = torch.randint(0, 256, (4, 9, 84, 84), dtype=torch.uint8)
+    s = torch.get_rng_state()
+    assert random_cutout(x, p=0) is x and torch.equal(s, torch.get_rng_state())

@@ -1,0 +1,7 @@
+# DrQ + cutout: each shifted view also loses one random black box. Only cutout_p differs from drq.yaml.
+# Question: does hiding parts of the image add anything to the random shift?
+obs_type: pixels
+pad: 4
+drq_K: 2
+drq_M: 2
+cutout_p: 0.5                 # [DrQ App. E: kornia RandomErasing(p=0.5); box 2-33% of the image, ratio 0.3-3.3, black]

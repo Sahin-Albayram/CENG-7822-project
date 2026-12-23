@@ -23,6 +23,8 @@ Implementation: the K (and M) views are concatenated along the batch dimension a
 the networks in one call. This is exact (no BatchNorm; LayerNorm is per sample) and much faster on
 the GPU than K separate small calls.
 
+Variant drq_cutout (configs/drq_cutout.yaml): f = random_cutout(random_shift(.)), everything else as in DrQ.
+
 Augmentation happens only in update(); act() inherits SACAgent.act, which never augments.
 
 Written by AI agent (see docs/PROVENANCE.md).
@@ -31,7 +33,7 @@ Written by AI agent (see docs/PROVENANCE.md).
 import torch
 import torch.nn.functional as F
 
-from drl2.augment import random_shift
+from drl2.augment import random_cutout, random_shift
 from drl2.sac import SACAgent
 
 
@@ -39,11 +41,13 @@ class DrQAgent(SACAgent):
     def __init__(self, obs_shape, action_shape, cfg, device):
         super().__init__(obs_shape, action_shape, cfg, device)
         self.pad, self.K, self.M = cfg["pad"], cfg["drq_K"], cfg["drq_M"]
+        self.cutout_p = cfg.get("cutout_p", 0.0)   # 0 = plain DrQ (draws no extra random numbers)
 
     def views(self, obs_u8, n):
         """n independent random shifts of a uint8 batch, stacked: (n*B, C, H, W) float in [0, 1].
         Shifting uint8 before the /255 moves 4x fewer bytes than shifting floats."""
-        return self.preprocess(torch.cat([random_shift(obs_u8, self.pad) for _ in range(n)]))
+        return self.preprocess(torch.cat([random_cutout(random_shift(obs_u8, self.pad), self.cutout_p)
+                                          for _ in range(n)]))
 
     def update(self, batch, step):
         obs_u8, next_u8 = batch["obs"], batch["next_obs"]
