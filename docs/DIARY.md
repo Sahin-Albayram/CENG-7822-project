@@ -523,3 +523,28 @@ How it will be read (written before the run). One seed cannot show that the meth
 - Return at 100k at or above 280 (DrQ's worst seed): worth running seeds 2 and 3. Below 187 (Pixel SAC's best seed): stop. In between: probably not.
 - The loss counts as working only if at the end `mlr_loss` < 0.7 * `mlr_base` and `mlr_base` > 0.05 (not collapsed).
 - Later, with three seeds, the same rule as for cutout: all above 450 better, all below 280 worse, otherwise no difference shown.
+
+### Result of `drq_mlr`, seed 1 (one seed: a hint, not a result)
+
+Exit 0 (21:12-23:11, 1h58m), commit d5a6e33, clean tree, no slow-down during the run, 3.7 GB.
+
+| cheetah-run | at 100k | mean of the ten evaluations |
+|---|---|---|
+| **DrQ + masking prediction, seed 1** | **344** | **216** |
+| DrQ, seeds 1 / 2 / 3 | 450 / 280 / 323 (mean 351) | 244 / 148 / 164 (mean 185) |
+| DrQ + cutout | 281 / 340 / 277 (mean 299) | 193 / 152 / 111 (mean 152) |
+
+- By the rule (>= 280): **seeds 2 and 3 are worth running** (about 4 h). It lies inside DrQ's range, so nothing is shown about better or worse. `drq_kp_inv` also
+  looked best at seed 1 (273) and its next two seeds averaged 186.
+- The loss worked by the rule: over the last 10k steps `mlr_loss` 0.020 against 0.380 for the best constant answer (`mlr_base`), so no collapse. The feared
+  start (`mlr_base` 0.0002) passed by itself: 0.13 at 11k, 0.46 at 17k.
+- `analysis/mask_check.py` (600 common states, half of each image black, no other time steps; feature error 0 = as from the full image, 1 = mean answer):
+
+| | feature error | Q error |
+|---|---|---|
+| DrQ, seeds 1 / 2 / 3 | 2.36 / 1.59 / 1.16 | 1.68 / 1.06 / 0.72 |
+| DrQ + cutout, seeds 1 / 2 / 3 | 0.28 / 0.30 / 0.32 | 0.14 / 0.14 / 0.17 |
+| DrQ + masking prediction, seed 1 | 0.17 | 0.20 |
+
+- So plain DrQ breaks when half of the image is hidden; both other methods learned to cope. Expected, they were trained on hidden parts. But cutout copes and
+  does not score higher than DrQ, so **coping with hidden parts does not by itself raise the return**.

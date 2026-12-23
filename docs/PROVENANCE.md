@@ -30,6 +30,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `drl2/drq_kp.py`, `configs/drq_kp.yaml`, `configs/drq_kp_ssl.yaml`, `configs/drq_kp_inv.yaml`, `configs/drq_kp_inv_cov.yaml` | written by AI agent | keypoint extension; the idea (find the important parts, use their position and past, then build features) is the students' |
 | `analysis/keypoint_view.py` | written by AI agent | keypoints drawn on frames, share of keypoints on the body |
 | `analysis/heatmap_view.py` | written by AI agent | softmax heatmaps of the keypoint encoder, share of heat on the body |
+| `analysis/mask_check.py` | written by AI agent | do the features survive when half of the image is hidden? (DrQ, cutout, masking prediction) |
 | `analysis/inverse_check.py` | written by AI agent | does the action predictor of `drq_kp_inv` use the motion, or guess the policy? |
 | `analysis/variants_plot.py` | written by AI agent | cheetah curves of Pixel SAC, DrQ and all DrQ variants we tried |
 | `analysis/shift_check.py` | written by AI agent | how much a small image shift changes the value of each trained critic |
