@@ -72,6 +72,12 @@ def train(cfg):
         buffer = ReplayBuffer(obs_shape, action_shape, cfg["replay_capacity"], device)
     agent = make_agent(cfg, obs_shape, action_shape, device)
 
+    def sample_batch():
+        b = buffer.sample(cfg["batch_size"])
+        if "mlr_seq_len" in cfg:  # drq_mlr: also sequences for its auxiliary loss
+            b.update(buffer.sample_sequences(cfg["mlr_batch"], cfg["mlr_seq_len"]))
+        return b
+
     repeat = cfg["action_repeat"]
     total_agent_steps = cfg["steps"] // repeat
     train_log, eval_log = CSVLogger(run_dir / "train.csv"), CSVLogger(run_dir / "eval.csv")
@@ -132,10 +138,10 @@ def train(cfg):
         # One gradient update per agent step after warm-up.
         if agent_step >= cfg["init_random_steps"]:
             if batch is None:
-                batch = buffer.sample(cfg["batch_size"])
+                batch = sample_batch()
             for k, v in agent.update(batch, agent_step).items():
                 metrics[k].append(v)
-            batch = buffer.sample(cfg["batch_size"])  # prepared while the GPU runs the update
+            batch = sample_batch()  # prepared while the GPU runs the update
 
         # Train log every log_every env steps.
         env_step_after = (agent_step + 1) * repeat

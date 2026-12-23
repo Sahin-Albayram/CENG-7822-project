@@ -504,3 +504,22 @@ All exit 0 (16:28-18:54), commit a4ee5b0, clean tree. Return on cheetah-run (`va
 - Also not different from shift only. The smaller spread than DrQ (29 against 72) is from three seeds and is not evidence of more stable training.
 - Seed 3 learned late (return about 1 at 40k), as seen before in other runs. No loss diverged.
 - As expected before the run (equal or a little lower). Only the DrQ paper's cutout settings and one task were tried; a smaller box was not.
+
+### Next, on the user's go: `drq_mlr` = DrQ + masking prediction, cheetah-run, seed 1 only (about 2 h)
+
+Question: cutout only hides a part of the image. Does it help if the encoder must also predict the features of the full image from the masked one?
+- Method: the auxiliary loss of MLR (Yu et al. 2022, arXiv:2201.12096), `drl2/drq_mlr.py`. Sequences of 16 observations, half of a 10 x 10 grid hidden for 8
+  steps at a time, a small transformer that also reads the actions, target = features of the full images from the slow target encoder, cosine loss.
+  The DrQ update itself is unchanged (tested: same seed, same critic step).
+- Differences from the paper: base is DrQ instead of their CURL-like baseline; DrQ's shift instead of crop + intensity; our lr (1e-3, loss 5e-4) where the
+  paper uses 2e-4 and 1e-4 on cheetah; 84 px. The paper's cheetah gain at 100k: 399 to 482 in its main table, 438 to 495 in its ablations.
+- The paper's warm-up formula (eq. 14), taken literally, peaks at lr / sqrt(6000). The authors' code ramps to the full lr at 6000 updates; we follow the code.
+- Checks: all tests pass. In the real training loop the first version took 1.5 s per update against 0.30 s in an isolated benchmark: 1.7 GB of GPU memory had
+  spilled into RAM. Fixed by passing the sequences in 2 parts (same gradient, tested): 0.30 s per step, no spill.
+- Known before: at the start all target features point almost the same way (`mlr_base`, the loss of a constant answer, is about 0.0002 on random-policy
+  images). So a low loss early on means nothing.
+
+How it will be read (written before the run). One seed cannot show that the method is better, only whether seeds 2 and 3 are worth 4 h:
+- Return at 100k at or above 280 (DrQ's worst seed): worth running seeds 2 and 3. Below 187 (Pixel SAC's best seed): stop. In between: probably not.
+- The loss counts as working only if at the end `mlr_loss` < 0.7 * `mlr_base` and `mlr_base` > 0.05 (not collapsed).
+- Later, with three seeds, the same rule as for cutout: all above 450 better, all below 280 worse, otherwise no difference shown.

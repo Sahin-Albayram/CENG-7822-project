@@ -110,3 +110,26 @@ def test_state_buffer_roundtrip():
     b = buf.sample(64)
     assert torch.all(b["next_obs"][:, 0] - b["obs"][:, 0] == 1)
     assert torch.all(b["obs"][:, 0] >= 3)  # oldest three were overwritten
+
+
+def test_sequences_match_the_played_episodes():
+    """Every sampled window equals `length` consecutive reference observations and actions of one episode,
+    including windows at an episode start (padded) and after the ring has wrapped."""
+    for capacity, eps in ((200, [9, 12, 30, 7]), (40, [12, 12, 12, 12, 12, 12])):
+        buf = PixelReplayBuffer((3, H, W), (2,), capacity, 3, "cpu")
+        ref = play(buf, eps)
+        starts = {}                                    # action -> position in ref (actions are unique)
+        ep_of = np.repeat(np.arange(len(eps)), eps)
+        for i, r in enumerate(ref):
+            starts[r[1].tobytes()] = i
+        s = buf.sample_sequences(300, 6)
+        assert s["seq_frames"].shape == (300, 8, 3, H, W) and s["seq_action"].shape == (300, 6, 2)
+        seen = set()
+        for frames, action in zip(s["seq_frames"].numpy(), s["seq_action"].numpy()):
+            i = starts[action[0].tobytes()]
+            seen.add(i)
+            assert ep_of[i] == ep_of[i + 5]
+            for j in range(6):
+                assert (action[j] == ref[i + j][1]).all()
+                assert (frames[j:j + 3].reshape(9, H, W) == ref[i + j][0]).all()
+        assert any(i == 0 or ep_of[i] != ep_of[i - 1] for i in seen)     # episode starts are sampled too

@@ -145,3 +145,30 @@ class PixelReplayBuffer:
             bad = ~self._valid(t_idx)
         batch = self.get(t_idx)
         return {k: torch.as_tensor(v, device=self.device) for k, v in batch.items()}
+
+    def sample_sequences(self, batch_size, length):
+        """Uniform batch of `length` consecutive transitions of ONE episode (drq_mlr). Returns
+        seq_frames (B, length + k - 1, 3, H, W) uint8: observation i is made of frames i .. i + k - 1 (single frames,
+        so overlapping stacks are not copied k times), and seq_action (B, length, A)."""
+        n = len(self)
+
+        def draw(m):
+            t = np.random.randint(0, n, size=m)
+            # A new episode adds one extra frame, and overwritten slots hold much newer frames. So the frame index grows by
+            # exactly length - 1 over the window only if the whole window is one episode, in order.
+            end = (t + length - 1) % self.capacity
+            ok = (self.full | (t + length <= n)) & self._valid(t)
+            return t, ok & (self.obs_frame[end] == self.obs_frame[t] + length - 1)
+
+        t_idx, ok = draw(batch_size)
+        for _ in range(1000):
+            if ok.all():
+                break
+            t_idx[~ok], ok[~ok] = draw(int((~ok).sum()))
+        assert ok.all(), "no episode in the buffer is long enough for a sequence"
+        newest = self.obs_frame[t_idx]
+        ep_start = self.frame_ep_start[newest % self.frame_capacity]
+        idx = np.maximum(newest[:, None] + np.arange(-self.k + 1, length), ep_start[:, None])
+        action = self.action[(t_idx[:, None] + np.arange(length)) % self.capacity]
+        return {"seq_frames": torch.as_tensor(self.frames[idx % self.frame_capacity], device=self.device),
+                "seq_action": torch.as_tensor(action, device=self.device)}

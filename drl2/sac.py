@@ -215,6 +215,9 @@ def make_agent(cfg, obs_shape, action_shape, device):
     if cfg["method"] in ("drq_kp", "drq_kp_ssl", "drq_kp_inv", "drq_kp_inv_cov"):
         from drl2.drq_kp import DrQKeypointAgent
         return DrQKeypointAgent(obs_shape, action_shape, cfg, device)
+    if cfg["method"] == "drq_mlr":
+        from drl2.drq_mlr import DrQMLRAgent
+        return DrQMLRAgent(obs_shape, action_shape, cfg, device)
     if cfg["method"] == "curl":
         from drl2.curl import CURLAgent
         return CURLAgent(obs_shape, action_shape, cfg, device)

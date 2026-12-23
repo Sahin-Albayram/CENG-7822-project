@@ -1,0 +1,19 @@
+# DrQ + masking prediction: DrQ plus the auxiliary loss of MLR (Yu et al. 2022, arXiv:2201.12096), drl2/drq_mlr.py.
+# Everything above the line is drq.yaml. [MLR T12] = its DMControl hyper-parameter table.
+obs_type: pixels
+pad: 4
+drq_K: 2
+drq_M: 2
+# --- auxiliary loss ---
+mlr_seq_len: 16               # K, consecutive observations [MLR T12]
+mlr_batch: 128                # sequences per update [MLR T12]
+mlr_mask_ratio: 0.5           # share of hidden cells [MLR T12]
+mlr_grid: 10                  # 10 x 10 cells; the paper hides 10 px cells of a 100 px image [MLR T12]
+mlr_cube_depth: 8             # k, a cell stays hidden for 8 observations [MLR T12; 4 on cartpole, see below]
+mlr_layers: 2                 # transformer layers of the decoder [MLR T12]
+mlr_hidden: 100               # hidden units of g and q [MLR code]
+mlr_lr: 5.0e-4                # half of lr, as in MLR T12 (which lowers both by 5 on cheetah; we keep DrQ's lr there)
+mlr_chunks: 2                 # sequences go through in 2 parts, same gradient (ours). In 1 part 1.7 GB spilled to RAM: 5x slower
+mlr_warmup: 6000              # updates until mlr_lr is reached, then it decays as 1/sqrt [MLR T12, code]
+task_overrides:
+  cartpole-swingup: {mlr_cube_depth: 4}
