@@ -418,3 +418,11 @@ smaller than 85, so no effect shown. At 20k it had not started to learn (1.3; `d
 
 **Keypoint line so far** (one seed each): 184, 243, 273, 245 against DrQ 450 / 280 / 323. All four are below DrQ's lowest seed. Better readable
 keypoints did not give a higher return. Whether 100k steps, the seed or the bottleneck itself is the reason is not tested.
+
+**Next, on the user's go: `drq_kp_inv` on cheetah-run, seeds 2 and 3** (about 5 h), so that the extension also has three seeds. No code change that
+touches this variant since seed 1 (the covariance is off for it). How they will be read (written before the runs):
+- Report mean +- std and the three seeds next to DrQ (450 / 280 / 323), `drq_km1` (226 / 313 / 321) and Pixel SAC (181 / 187 / 135).
+- All three seeds below 280, DrQ's lowest: keypoints score lower than DrQ on cheetah at 100k. Any seed at 280 or more: the ranges overlap, no
+  difference shown. All three above 450: better than DrQ. The same non-overlap test against Pixel SAC: all three above 187 = better than Pixel SAC.
+- Caveat to state with it: this variant was chosen because its seed 1 was the best of four variants, so seed 1 may flatter it;
+  also give the mean of seeds 2 and 3 alone.
