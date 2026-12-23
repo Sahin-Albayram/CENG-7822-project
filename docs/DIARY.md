@@ -426,3 +426,25 @@ touches this variant since seed 1 (the covariance is off for it). How they will 
   difference shown. All three above 450: better than DrQ. The same non-overlap test against Pixel SAC: all three above 187 = better than Pixel SAC.
 - Caveat to state with it: this variant was chosen because its seed 1 was the best of four variants, so seed 1 may flatter it;
   also give the mean of seeds 2 and 3 alone.
+
+### Result of `drq_kp_inv`, seeds 2 and 3
+
+Both exit 0 (07:24-12:34), commit 33292c7, clean tree. Return at 100k on cheetah-run (`keypoints_curves_cheetah-run`, `results_100k_keypoints`):
+
+| | seeds 1 / 2 / 3 | mean +- std |
+|---|---|---|
+| Pixel SAC | 181 / 187 / 135 | 168 +- 23 |
+| **DrQ + keypoints + action prediction** | **273 / 194 / 177** | **215 +- 42** (seeds 2 and 3 alone: 186) |
+| DrQ, shift only | 226 / 313 / 321 | 287 +- 43 |
+| DrQ | 450 / 280 / 323 | 351 +- 72 |
+
+- By the rule: all three below 280, so **keypoints score lower than DrQ on cheetah at 100k**. The separation is narrow: best keypoint seed 273,
+  worst DrQ seed 280, three seeds each. Mean of the ten evaluations: 187 / 122 / 131 against DrQ 244 / 148 / 164, which overlap.
+- Not shown to be better than Pixel SAC (177 < 187, ranges overlap), nor different from shift only (273 > 226, overlap).
+- Seed 1 was indeed flattering: it was the best of four variants, and the two new seeds average 87 lower. So the ranking of the four
+  one-seed variants (184 / 243 / 273 / 245) should not be read as a ranking.
+- The loss works in all seeds (final policy, 1.0 = guessing the mean action): real 0.29 / 0.46 / 0.40, frozen next frame 1.42 / 1.59 / 1.46; new
+  MLPs with motion 0.31 / 0.49 / 0.32, without 0.45 / 0.63 / 0.47.
+- Heat on the body (eval seed 3): seed 2 85%, seed 3 63% (untrained 64-65%). Seed 2 has the highest share and a low return, so heat on the body does not
+  go with return here.
+- Not tested: whether the bottleneck (keypoints instead of the full feature map), the extra loss or the short training is the reason.

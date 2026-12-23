@@ -435,6 +435,7 @@ only), augmentation type (shift vs. crop) — pick 1–2 with the user.
 **Update 2026-12-20 (user's decision).** The main extension is now the keypoint encoder
 Third variant `drq_kp_inv` (loss predicts the action), same task and seed, 2026-12-22: 273; keypoints no better placed.
 Fourth variant `drq_kp_inv_cov` (also sees the covariance of the heatmaps), 2026-12-23: 245. The `drq_km1` ablation is done (9 runs, see DIARY).
+Seeds 2 and 3 of `drq_kp_inv`, 2026-12-23: 194 and 177, so 215 +- 42 over three seeds against DrQ 351 +- 72 (see DIARY).
 (`drq_kp`, `drq_kp_ssl`). First step: cheetah-run, seed 1 only. Done: 184 and 243 against DrQ 450, 280, 323 (see DIARY).
 **If time allows:** also run the self-attention extension (`drq_attn`) on cartpole-swingup and
 cheetah-run only (6 runs, ~5 h, a guess). Mention it whenever the remaining runs are listed.

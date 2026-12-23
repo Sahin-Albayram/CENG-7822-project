@@ -1,0 +1,13 @@
+\begin{tabular}{lccc}
+\toprule
+Method & cartpole swingup & walker walk & cheetah run \\
+\midrule
+State SAC & -- & -- & 242 $\pm$ 22 \\
+Pixel SAC & -- & -- & 168 $\pm$ 23 \\
+SAC-AE & -- & -- & 299 $\pm$ 4 \\
+CURL & -- & -- & 225 $\pm$ 45 \\
+DrQ, K=M=1 (shift only) & -- & -- & 287 $\pm$ 43 \\
+DrQ & -- & -- & \textbf{351 $\pm$ 72} \\
+DrQ + keypoints + action prediction & -- & -- & 215 $\pm$ 42 \\
+\bottomrule
+\end{tabular}

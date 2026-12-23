@@ -109,11 +109,13 @@ def main():
     p.add_argument("--runs", default=DEFAULT_RUNS)
     p.add_argument("--methods", nargs="+", default=METHODS)
     p.add_argument("--name", default="", help="suffix of the file names, e.g. _ablation")
+    p.add_argument("--tasks", nargs="+", default=TASKS, help="fewer than all: no aggregate over tasks")
     p.add_argument("--step", type=int, default=100_000)
     p.add_argument("--reps", type=int, default=5_000)
     args = p.parse_args()
 
-    sc = final_scores(load_evals(args.runs), args.step).sort_index()
+    ev = load_evals(args.runs)
+    sc = final_scores(ev[ev.task.isin(args.tasks)], args.step).sort_index()
     methods = [m for m in args.methods if m in sc.index.get_level_values(0)]
     rows = per_task_table(sc, methods)
     gaps = gap_closed(sc, methods)

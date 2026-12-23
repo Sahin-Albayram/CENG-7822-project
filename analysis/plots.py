@@ -51,14 +51,17 @@ def main():
     p.add_argument("--runs", default=DEFAULT_RUNS)
     p.add_argument("--methods", nargs="+", default=METHODS)
     p.add_argument("--name", default="curves", help="start of the file names")
+    p.add_argument("--tasks", nargs="+", default=TASKS, help="fewer than all: single-task figures only")
+    p.add_argument("--ymax", type=float, default=1000)
     args = p.parse_args()
     ev = load_evals(args.runs)
     methods = [m for m in args.methods if m in set(ev.method)]
     FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-    for task in TASKS:
+    for task in args.tasks:
         fig, ax = plt.subplots(figsize=(5, 3.6), dpi=150)
         draw_task(ax, ev, task, methods)
+        ax.set_ylim(0, args.ymax)
         ax.set_ylabel("evaluation return")
         if ax.get_legend_handles_labels()[0]:
             ax.legend(fontsize=7, loc="upper left")
@@ -67,6 +70,9 @@ def main():
             fig.savefig(FIG_DIR / f"{args.name}_{task}.{ext}")
         plt.close(fig)
 
+    if len(args.tasks) < len(TASKS):
+        print("wrote", FIG_DIR)
+        return
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), dpi=150, sharey=True)
     for ax, task in zip(axes, TASKS):
         draw_task(ax, ev, task, methods, show_n=False)
