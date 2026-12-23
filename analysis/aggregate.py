@@ -107,12 +107,14 @@ def aggregate_estimates(sc, methods, reps):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--runs", default=DEFAULT_RUNS)
+    p.add_argument("--methods", nargs="+", default=METHODS)
+    p.add_argument("--name", default="", help="suffix of the file names, e.g. _ablation")
     p.add_argument("--step", type=int, default=100_000)
     p.add_argument("--reps", type=int, default=5_000)
     args = p.parse_args()
 
     sc = final_scores(load_evals(args.runs), args.step).sort_index()
-    methods = [m for m in METHODS if m in sc.index.get_level_values(0)]
+    methods = [m for m in args.methods if m in sc.index.get_level_values(0)]
     rows = per_task_table(sc, methods)
     gaps = gap_closed(sc, methods)
     point, ci = aggregate_estimates(sc, methods, args.reps)
@@ -137,7 +139,7 @@ def main():
         missing = [LABEL[m] for m in methods if m not in point]
         if missing:
             md.append(f"\nNot aggregated (incomplete task × seed grid): {', '.join(missing)}")
-    (FIG_DIR / "results_100k.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (FIG_DIR / f"results_100k{args.name}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
     # LaTeX: methods as rows, tasks as columns, "mean ± std" (best mean per task in bold).
     best = {t: max((r["mean"], r["method"]) for r in rows if r["task"] == t and r["method"] != "state_sac")[1]
@@ -155,7 +157,7 @@ def main():
                 cells.append(f"\\textbf{{{c}}}" if best.get(t) == m else c)
         tex.append(f"{LABEL[m]} & " + " & ".join(cells) + r" \\")
     tex += [r"\bottomrule", r"\end{tabular}"]
-    (FIG_DIR / "results_100k.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
+    (FIG_DIR / f"results_100k{args.name}.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
 
     if point:
         fig, axes = plt.subplots(1, 2, figsize=(8, 0.5 + 0.45 * len(point)), dpi=150, sharey=True)
@@ -171,7 +173,7 @@ def main():
         axes[0].set_yticks(range(len(names)), [LABEL[m] for m in names])
         fig.tight_layout()
         for ext in ("pdf", "png"):
-            fig.savefig(FIG_DIR / f"aggregate_iqm.{ext}")
+            fig.savefig(FIG_DIR / f"aggregate_iqm{args.name}.{ext}")
     print("\n".join(md))
 
 

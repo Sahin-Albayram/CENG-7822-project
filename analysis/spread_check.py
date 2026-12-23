@@ -102,6 +102,8 @@ def run_probe(args):
     feats = features(agent.critic.encoder, obs)
     print(f"{cfg['method']} {args.ckpt}, {len(y)} frames; mean over {FOLDS} folds [each fold]")
     for name, x in feats.items():
+        if args.sets and name not in args.sets:
+            continue
         r = np.array([probe(x, y, (fold != k) & (fold != (k + 1) % FOLDS), fold == (k + 1) % FOLDS, fold == k, k)
                       for k in range(FOLDS)]).T
         print(f"{name:13s} {x.shape[1]:4d} | angles {r[0].mean():.3f} [{' '.join(f'{v:.3f}' for v in r[0])}]"
@@ -114,6 +116,7 @@ if __name__ == "__main__":
     ap.add_argument("run_dir")
     ap.add_argument("files", nargs="+")
     ap.add_argument("--ckpt", default="final.pt")
+    ap.add_argument("--sets", nargs="+", help="only these inputs, e.g. pos h")
     ap.add_argument("--first-seed", type=int, default=100)
     args = ap.parse_args()
     collect(args) if args.mode == "collect" else run_probe(args)

@@ -50,6 +50,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--runs", default=DEFAULT_RUNS)
     p.add_argument("--methods", nargs="+", default=METHODS)
+    p.add_argument("--name", default="curves", help="start of the file names")
     args = p.parse_args()
     ev = load_evals(args.runs)
     methods = [m for m in args.methods if m in set(ev.method)]
@@ -63,7 +64,7 @@ def main():
             ax.legend(fontsize=7, loc="upper left")
         fig.tight_layout()
         for ext in ("pdf", "png"):
-            fig.savefig(FIG_DIR / f"curves_{task}.{ext}")
+            fig.savefig(FIG_DIR / f"{args.name}_{task}.{ext}")
         plt.close(fig)
 
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), dpi=150, sharey=True)
@@ -80,7 +81,7 @@ def main():
              ha="right", fontsize=7, color="#555")
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     for ext in ("pdf", "png"):
-        fig.savefig(FIG_DIR / f"curves_all.{ext}")
+        fig.savefig(FIG_DIR / f"{args.name}_all.{ext}")
     print("wrote", FIG_DIR)
 
 

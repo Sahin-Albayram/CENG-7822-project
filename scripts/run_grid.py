@@ -34,7 +34,7 @@ METHODS = ["state_sac", "pixel_sac", "drq", "curl"]
 TASKS = ["cartpole-swingup", "walker-walk", "cheetah-run"]
 # Rough seconds per agent step (update + env), measured on machine A in Phases 2-5.
 SEC_PER_UPDATE = {"state_sac": 0.012, "state_sac_norm": 0.013, "pixel_sac": 0.065, "drq": 0.113, "curl": 0.105, "sac_ae": 0.055,
-                  "drq_km1": 0.07, "drq_attn": 0.16,  # drq_km1 and drq_attn are guesses until measured
+                  "drq_km1": 0.072, "drq_attn": 0.16,  # drq_attn is a guess until measured
                   "drq_kp": 0.36, "drq_kp_ssl": 0.36, "drq_kp_inv": 0.38, "drq_kp_inv_cov": 0.38}
 
 

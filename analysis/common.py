@@ -18,9 +18,11 @@ FIG_DIR = ROOT / "report" / "figures"
 MEDIA_DIR = ROOT / "report" / "media"
 TASKS = ["cartpole-swingup", "walker-walk", "cheetah-run"]
 METHODS = ["state_sac", "pixel_sac", "sac_ae", "curl", "drq"]
-LABEL = {"state_sac": "State SAC", "pixel_sac": "Pixel SAC", "sac_ae": "SAC-AE", "curl": "CURL", "drq": "DrQ"}
+LABEL = {"state_sac": "State SAC", "pixel_sac": "Pixel SAC", "sac_ae": "SAC-AE", "curl": "CURL", "drq": "DrQ",
+         "drq_km1": "DrQ, K=M=1 (shift only)"}   # ablation: not in METHODS, ask for it with --methods
 # Colour-blind-safe (Okabe-Ito); one fixed colour per method in every figure.
-COLOR = {"state_sac": "#7f7f7f", "pixel_sac": "#E69F00", "sac_ae": "#CC79A7", "curl": "#0072B2", "drq": "#009E73"}
+COLOR = {"state_sac": "#7f7f7f", "pixel_sac": "#E69F00", "sac_ae": "#CC79A7", "curl": "#0072B2", "drq": "#009E73",
+         "drq_km1": "#56B4E9"}
 
 # Published 100k-step scores, mean and std over 10 seeds (STUDY_NOTES Phase 3, checked 2026-12-13).
 PAPER_100K = {

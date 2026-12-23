@@ -390,3 +390,31 @@ How they will be read (written before the runs):
 - *`drq_kp_inv_cov`*: one seed, a hint only. Return: below 280 warning, 280-450 DrQ's range, above 450 promising. The
   difference to `drq_kp_inv` (273) counts as a hint only if larger than 85, half the range of DrQ's seeds. Also repeat the read-out
   check (`spread_check.py`): is h now better on velocities than h of `drq_kp_inv` (0.360)?
+
+## 2026-12-23: Results of `drq_km1` and `drq_kp_inv_cov`
+
+Both exit 0 (20:57-02:12 and 02:13-04:50), commit 3490ee6, clean tree. Measured times of `drq_km1`: cartpole 15, cheetah 30, walker 60 min.
+
+**`drq_km1` (DrQ with one shift, no averaging)**, return at 100k, seeds 1 / 2 / 3 (table and curves: `results_100k_ablation`, `ablation_km1_*`):
+
+| | Pixel SAC | shift only (K=M=1) | DrQ (K=M=2) | gap closed by the shift |
+|---|---|---|---|---|
+| cartpole | 218 +- 17 (241 / 204 / 208) | 789 +- 75 (873 / 690 / 803) | 843 +- 6 (836 / 850 / 843) | 91% |
+| walker | 114 +- 25 (124 / 139 / 79) | 249 +- 215 (546 / 157 / 45) | 462 +- 255 (525 / 122 / 738) | 39% |
+| cheetah | 168 +- 23 (181 / 187 / 135) | 287 +- 43 (226 / 313 / 321) | 351 +- 72 (450 / 280 / 323) | 65% |
+| IQM (score / 1000) | 0.169 [0.150, 0.181] | 0.419 [0.319, 0.530] | 0.574 [0.411, 0.676] | |
+
+By the rules: cartpole "the shift does most of it"; walker's 39% is in the "averaging matters" band and cheetah's 65% in neither, but
+the seeds of `drq_km1` and DrQ overlap on **all three tasks**, so no effect of averaging is measurable on any single task. The mean is lower without
+averaging on all three, and the IQM intervals overlap. On walker, shift only overlaps with Pixel SAC as well (2 of 3 seeds did not learn).
+Mean of the ten evaluations 10k-100k instead of the last one: shares 94%, 44%, 26%; cheetah depends on the measure.
+
+**`drq_kp_inv_cov` (keypoints + covariance), cheetah seed 1: 245**, against 273 without the covariance. Warning band (< 280); the difference (-28) is
+smaller than 85, so no effect shown. At 20k it had not started to learn (1.3; `drq_kp_inv` 157).
+- Read-out: velocities from h 0.328 against 0.355-0.360 for `drq_kp_inv` (-8 to -9%; lower in 3 of 4 folds); angles equal
+  (0.161). So the extra information arrives, but the return does not follow, as with State SAC (242).
+- Heat on the body 77% (all 3 eval seeds; `drq_kp_inv` 73-75%), keypoints on the body 55-61%, 4 of 16 maps on the floor. Same picture.
+- Action loss 0.195 at the end; final policy 0.40, frozen next frame 1.55; new MLPs 0.41 with / 0.60 without the motion.
+
+**Keypoint line so far** (one seed each): 184, 243, 273, 245 against DrQ 450 / 280 / 323. All four are below DrQ's lowest seed. Better readable
+keypoints did not give a higher return. Whether 100k steps, the seed or the bottleneck itself is the reason is not tested.
