@@ -486,3 +486,21 @@ How it will be read (written before the runs), against DrQ's seeds 450 / 280 / 3
 - All three seeds above 450: better than DrQ. All three below 280: worse. Otherwise the ranges overlap and no difference is shown.
 - Also report mean +- std, the mean of the ten evaluations (DrQ 244 / 148 / 164), and Pixel SAC (181 / 187 / 135) as the floor.
 - My expectation: about equal to DrQ or a little lower.
+
+### Result of `drq_cutout`, seeds 1-3
+
+All exit 0 (16:28-18:54), commit a4ee5b0, clean tree. Return on cheetah-run (`variants_cheetah-run`):
+
+| | seeds 1 / 2 / 3 at 100k | mean +- std | mean of the ten evaluations, per seed |
+|---|---|---|---|
+| Pixel SAC | 181 / 187 / 135 | 168 +- 23 | 136 / 151 / 116 |
+| DrQ, shift only | 226 / 313 / 321 | 287 +- 43 | 146 / 146 / 151 |
+| **DrQ + cutout** | **281 / 340 / 277** | **299 +- 29** | 193 / 152 / 111 |
+| DrQ | 450 / 280 / 323 | 351 +- 72 | 244 / 148 / 164 |
+
+- By the rule: the ranges overlap, so **no difference from DrQ is shown**, in either direction. The mean is 52 lower, but that comes mostly from DrQ's one
+  seed at 450; the other two DrQ seeds (280, 323) lie inside the cutout range. The mean of the ten evaluations overlaps too.
+- Every cutout seed is above every Pixel SAC seed at 100k. This does not credit the cutout: the shift, K and M are in it as well.
+- Also not different from shift only. The smaller spread than DrQ (29 against 72) is from three seeds and is not evidence of more stable training.
+- Seed 3 learned late (return about 1 at 40k), as seen before in other runs. No loss diverged.
+- As expected before the run (equal or a little lower). Only the DrQ paper's cutout settings and one task were tried; a smaller box was not.

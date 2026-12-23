@@ -17,8 +17,9 @@ from common import COLOR, FIG_DIR, load_evals
 TASK = "cheetah-run"
 NAMES = {"pixel_sac": "Pixel SAC", "drq": "DrQ", "drq_km1": "DrQ, shift only (K=M=1)", "drq_kp": "Keypoints",
          "drq_kp_ssl": "Keypoints + image-change loss", "drq_kp_inv": "Keypoints + action loss",
-         "drq_kp_inv_cov": "Keypoints + action loss + spread"}
-COL = {**COLOR, "drq_kp": "#6A3D9A", "drq_kp_ssl": "#E7298A", "drq_kp_inv_cov": "#8A4B00"}
+         "drq_kp_inv_cov": "Keypoints + action loss + spread",
+         "drq_cutout": "DrQ + cutout"}
+COL = {**COLOR, "drq_kp": "#6A3D9A", "drq_kp_ssl": "#E7298A", "drq_kp_inv_cov": "#8A4B00", "drq_cutout": "#7A9A01"}
 
 ev = load_evals()
 ev = ev[ev.task == TASK]
