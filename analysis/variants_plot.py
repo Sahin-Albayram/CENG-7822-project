@@ -18,8 +18,10 @@ TASK = "cheetah-run"
 NAMES = {"pixel_sac": "Pixel SAC", "drq": "DrQ", "drq_km1": "DrQ, shift only (K=M=1)", "drq_kp": "Keypoints",
          "drq_kp_ssl": "Keypoints + image-change loss", "drq_kp_inv": "Keypoints + action loss",
          "drq_kp_inv_cov": "Keypoints + action loss + spread",
-         "drq_cutout": "DrQ + cutout", "drq_mlr": "DrQ + masking prediction"}
-COL = {**COLOR, "drq_kp": "#6A3D9A", "drq_kp_ssl": "#E7298A", "drq_kp_inv_cov": "#8A4B00", "drq_cutout": "#7A9A01", "drq_mlr": "#2F3FB0"}
+         "drq_cutout": "DrQ + cutout", "drq_mlr": "DrQ + masking prediction",
+         "drq_vsimba": "DrQ + V-Simba network"}
+COL = {**COLOR, "drq_kp": "#6A3D9A", "drq_kp_ssl": "#E7298A", "drq_kp_inv_cov": "#8A4B00", "drq_cutout": "#7A9A01", "drq_mlr": "#2F3FB0",
+       "drq_vsimba": "#111111"}
 
 ev = load_evals()
 ev = ev[ev.task == TASK]
@@ -41,6 +43,6 @@ for a in (ax, bx):
     a.grid(axis="y", alpha=0.25)
     a.spines[["top", "right"]].set_visible(False)
 fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=9, frameon=False, handlelength=3)
-fig.tight_layout(rect=(0, 0.13, 1, 1))
+fig.tight_layout(rect=(0, 0.16, 1, 1))
 for ext in ("pdf", "png"):
     fig.savefig(FIG_DIR / f"variants_{TASK}.{ext}")

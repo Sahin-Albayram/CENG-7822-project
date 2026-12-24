@@ -590,3 +590,21 @@ Question: all variants so far changed the images, the losses or the encoder's ou
 How it will be read (written before the run), against DrQ's seeds 450 / 280 / 323:
 - Return at 100k at or above 280: worth running seeds 2 and 3. Below 187 (Pixel SAC's best seed): not with these settings. In between: probably not.
 - One seed cannot show that the network is better. With three seeds the same rule as before: all above 450 better, all below 280 worse, otherwise no difference shown.
+
+### Result of `drq_vsimba`, seed 1
+
+2026-12-24, 12:38-14:46 (2 h 07 min), exit 0, commit 000855a.
+
+| cheetah-run | return at 100k | 80k / 90k | mean of the ten evaluations |
+|---|---|---|---|
+| **DrQ + V-Simba network, seed 1** | **310** | 315 / 331 | 178 |
+| DrQ, seeds 1 / 2 / 3 | 450 / 280 / 323 (mean 351) | 403 / 453, 254 / 251, 274 / 287 | 244 / 148 / 164 (mean 185) |
+
+- By the rule above, 310 is at or above 280. It is inside DrQ's range, so there is **no sign that the network helps or hurts**. One seed.
+- Flaw in the rule, the same one as for `drq_mlr`: with seed 1 at 310, neither "all above 450" nor "all below 280" is possible any more. Seeds 2 and 3 could
+  give the mean and the spread, but could not change the verdict "no difference shown". For later variants, look at this before spending the runs.
+- The last evaluation was uneven: ten episodes from 78 to 388 (std 103), after std 12 and 18 at 80k and 90k.
+- The early Q offset (about -8 at 5-6k steps) went away; mean Q 50 at the end, DrQ 48-71. So lr 1e-3 did not stop it from learning. Whether 1e-4 is better is untested.
+- Cost: 2 h 07 min against about 0.8 h for DrQ.
+- Started with `--ignore_gpu_check`: a profiling script of ours had exited but still held GPU memory in the driver. Speed was normal for the whole run.
+- This tests V-Simba's network and weight decay only, not V-Simba: its critic with 101 values, reward scaling, 3-step targets, lr 1e-4 and batch 256 were left out.
