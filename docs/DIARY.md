@@ -617,3 +617,20 @@ Written before the run:
 - What to compare, at the same steps: the mean Q (lr 1e-3: -8.0 at 5k, still -2.4 at 20k; DrQ seed 1: 0.7 and 7.4), the entropy (lr 1e-3: -10.4 at 5k and
   -1.3 until 10k, so the policy was far less random than DrQ's 3.7-4.1) and the critic loss.
 - Lower lr removes the jump if the mean Q stays near or above 0 and the entropy near 4 from the start. That would show a healthier start, not a higher score.
+
+### Result of the short run: `drq_vsimba` with lr 1e-4, 20k steps, seed 1
+
+2026-12-24, about 22 min, exit 0. Values are means over the 1000 env steps before the given step.
+
+| step | mean Q: lr 1e-3 / **lr 1e-4** / DrQ seed 1 | entropy: lr 1e-3 / **lr 1e-4** / DrQ seed 1 |
+|---|---|---|
+| 5k | -8.0 / **-1.7** / 0.7 | -10.4 / **0.0** / 3.7 |
+| 6k | -8.1 / **-1.1** / 1.3 | -1.3 / **3.7** / 4.1 |
+| 10k | -8.1 / **0.9** / 3.1 | -1.3 / **4.0** / 4.1 |
+| 15k | -5.0 / **3.3** / 5.3 | 4.0 / **4.0** / 4.0 |
+| 20k | -2.4 / **5.5** / 7.4 | 4.0 / **4.0** / 4.0 |
+
+- The jump is much smaller, not gone: Q starts at -1.7 and is above 0 from 9k; the entropy is low only in the first 1000 steps. With lr 1e-3, Q was still
+  negative at 20k. So the high lr caused most of the bad start (same seed, only lr changed; one seed).
+- Return at 20k: 6.0 (lr 1e-3: 0.2; DrQ 0.1-1.0). All of these are near zero; not a difference in skill.
+- It does not show that lr 1e-4 ends higher at 100k. The lr 1e-3 run got over its bad start and reached 310.
