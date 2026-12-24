@@ -608,3 +608,12 @@ How it will be read (written before the run), against DrQ's seeds 450 / 280 / 32
 - Cost: 2 h 07 min against about 0.8 h for DrQ.
 - Started with `--ignore_gpu_check`: a profiling script of ours had exited but still held GPU memory in the driver. Speed was normal for the whole run.
 - This tests V-Simba's network and weight decay only, not V-Simba: its critic with 101 values, reward scaling, 3-step targets, lr 1e-4 and batch 256 were left out.
+
+### Next, asked by the user: `drq_vsimba` with lr 1e-4 instead of 1e-3, cheetah-run, seed 1, 20k steps only
+
+Only `lr` changes (actor, critic, encoder). Output in `D:/drl2_runs/_sensitivity/drq_vsimba_lr1e-4`, so the analysis scripts do not pick it up.
+Written before the run:
+- The return at 20k says nothing: with lr 1e-3 it was 0.2, DrQ's three seeds 0.1-1.0. All of them start to score after 20k.
+- What to compare, at the same steps: the mean Q (lr 1e-3: -8.0 at 5k, still -2.4 at 20k; DrQ seed 1: 0.7 and 7.4), the entropy (lr 1e-3: -10.4 at 5k and
+  -1.3 until 10k, so the policy was far less random than DrQ's 3.7-4.1) and the critic loss.
+- Lower lr removes the jump if the mean Q stays near or above 0 and the entropy near 4 from the start. That would show a healthier start, not a higher score.
