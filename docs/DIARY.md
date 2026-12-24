@@ -634,3 +634,11 @@ Written before the run:
   negative at 20k. So the high lr caused most of the bad start (same seed, only lr changed; one seed).
 - Return at 20k: 6.0 (lr 1e-3: 0.2; DrQ 0.1-1.0). All of these are near zero; not a difference in skill.
 - It does not show that lr 1e-4 ends higher at 100k. The lr 1e-3 run got over its bad start and reached 310.
+
+### Next, on the user's go: `drq_vsimba` with lr 1e-4, cheetah-run, seed 1, full 100k steps (about 2.1 h)
+
+Starts from zero (the 20k run cannot be resumed). Only `lr` differs from the finished `drq_vsimba` run (310). Output in
+`D:/drl2_runs/_sensitivity/drq_vsimba_lr1e-4_100k`. Written before the run:
+- Return at 100k above 450 (DrQ's best seed): run seeds 2 and 3, a clear win is still possible. At or below 450: stop with this network, because three
+  seeds could then no longer show by our rule that it beats DrQ. Below 280 would be a hint that it is worse, not a result.
+- The difference to 310 is one seed against one seed. DrQ's own seeds differ by 170, so a smaller difference says nothing about the learning rate.
