@@ -548,3 +548,26 @@ Exit 0 (21:12-23:11, 1h58m), commit d5a6e33, clean tree, no slow-down during the
 
 - So plain DrQ breaks when half of the image is hidden; both other methods learned to cope. Expected, they were trained on hidden parts. But cutout copes and
   does not score higher than DrQ, so **coping with hidden parts does not by itself raise the return**.
+
+### Result of `drq_mlr`, seeds 1-3
+
+Seeds 2 and 3 on 2026-12-24, 07:20-11:18, exit 0, commit 86adeda, clean tree (same training code as seed 1, d5a6e33).
+
+| cheetah-run | seeds 1 / 2 / 3 at 100k | mean +- std | mean of the ten evaluations, per seed |
+|---|---|---|---|
+| Pixel SAC | 181 / 187 / 135 | 168 +- 23 | 136 / 151 / 116 |
+| DrQ + cutout | 281 / 340 / 277 | 299 +- 29 | 193 / 152 / 111 |
+| **DrQ + masking prediction** | **344 / 278 / 308** | **310 +- 27** | 216 / 173 / 145 (mean 178) |
+| DrQ | 450 / 280 / 323 | 351 +- 72 | 244 / 148 / 164 (mean 185) |
+
+- By the rule: the ranges overlap, so **no difference from DrQ is shown**. This is not proof that the two are equal: three seeds are too few for that.
+- Note on the rule: after seed 1 (344) neither "all above 450" nor "all below 280" was possible any more, so seeds 2 and 3 could not change this verdict.
+  What they gave is the mean, the spread and the check that seed 1 was not a lucky exception.
+- Seed 1 was again the best of the three. The smaller spread than DrQ (27 against 72) comes from three seeds and DrQ's one seed at 450; not evidence.
+- Every seed is above every Pixel SAC seed. Not credit to the masking alone: shift, K and M are in it as well.
+- The paper reports a gain on cheetah at 100k (399 to 482). We did not reproduce a gain, but our setting differs (DrQ base, shift, other lr, 84 px).
+- The loss worked in all seeds: `mlr_loss` / `mlr_base` over the last 10k steps 0.020 / 0.380, 0.021 / 0.318, 0.028 / 0.480. No collapse.
+- Mask check, seeds 1 / 2 / 3: feature error 0.17 / 0.26 / 0.34, Q error 0.20 / 0.21 / 0.37. Far below DrQ (1.16-2.36), about the same as cutout. So the
+  low 0.17 of seed 1 was not typical, and two methods that cope with hidden parts both fail to show a higher return than DrQ.
+- Seed 2 fell from 330 at 90k to 278 at 100k with a large spread between its episodes (std 144); seed 3 was near 1 until 30k (late start, seen before).
+- Cost: about 2 h per run against about 0.8 h for DrQ.
