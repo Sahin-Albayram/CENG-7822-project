@@ -571,3 +571,22 @@ Seeds 2 and 3 on 2026-12-24, 07:20-11:18, exit 0, commit 86adeda, clean tree (sa
   low 0.17 of seed 1 was not typical, and two methods that cope with hidden parts both fail to show a higher return than DrQ.
 - Seed 2 fell from 330 at 90k to 278 at 100k with a large spread between its episodes (std 144); seed 3 was near 1 until 30k (late start, seen before).
 - Cost: about 2 h per run against about 0.8 h for DrQ.
+
+### Next, on the user's go: `drq_vsimba` = DrQ with V-Simba's network, cheetah-run, seed 1 only (about 2.2 h)
+
+Question: all variants so far changed the images, the losses or the encoder's output. Does a different network help DrQ?
+- Method: `drl2/drq_vsimba.py`, the layers of V-Simba (Kim et al. 2026, arXiv:2608.07870) and its weight decay (AdamW, 0.01). Many LayerNorms, residual blocks,
+  an encoder that ends in 800 numbers instead of 39,200. V-Simba itself uses DrQ's random shift (pad 4) and has no decoder and no auxiliary loss.
+- Everything else is DrQ: shift, K = M = 2, squared critic loss, lr 1e-3, batch 512, target networks, min of two Qs. Left out on purpose: 101-value critic,
+  reward scaling, 3-step targets, lr 1e-4, batch 256. So a change in return can be credited to network + weight decay.
+- Size: 9.64 M trained parameters against 7.28 M for DrQ. The encoder is small (38 k), but each Q-head has 4.68 M. (Encoder + actor + ONE head = 4.96 M, the
+  5.0 M of the paper.)
+- Checks: 9 new tests; the refactored SAC class gives the same numbers as before for drq, state_sac and curl; GPU equals CPU at training size.
+- Speed: first version over 0.4 s per step. LayerNorm over the 9 channels of each pixel took 76 ms and the 1x1 layers 40 ms on this card; written out differently
+  (same maths, tested) 7 and 9 ms. Now 0.31 s per step against 0.12 for DrQ. The paper's "faster than DrQ-v2" does not hold on machine A.
+- Known before: lr 1e-3 is ten times V-Simba's. In a 120-update trial the mean Q jumped to about -6.5 in the first updates (DrQ: 0.7). Bootstrapping forgets
+  such an offset slowly. If the run fails, this is the first suspect, and the run then says little about the network itself.
+
+How it will be read (written before the run), against DrQ's seeds 450 / 280 / 323:
+- Return at 100k at or above 280: worth running seeds 2 and 3. Below 187 (Pixel SAC's best seed): not with these settings. In between: probably not.
+- One seed cannot show that the network is better. With three seeds the same rule as before: all above 450 better, all below 280 worse, otherwise no difference shown.

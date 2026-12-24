@@ -27,6 +27,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `configs/drq_km1.yaml`, `configs/drq_attn.yaml` | written by AI agent | Phase 10 ablation (K=M=1) and self-attention extension configs |
 | `configs/drq_cutout.yaml`, `random_cutout` in `drl2/augment.py` | written by AI agent | DrQ + partial masking (cutout); trying it was the student's suggestion |
 | `drl2/drq_mlr.py`, `configs/drq_mlr.yaml`, `sample_sequences` in `drl2/buffer.py`, `tests/test_drq_mlr.py` | written by AI agent | DrQ + masking prediction; method of MLR (Yu et al. 2022, arXiv:2201.12096), re-implemented from the paper; details the paper leaves open were read in the authors' public code, not copied |
+| `drl2/drq_vsimba.py`, `configs/drq_vsimba.yaml`, `tests/test_drq_vsimba.py` | written by AI agent | DrQ with the network of V-Simba (Kim et al. 2026, arXiv:2608.07870), re-implemented from the paper; details it leaves open were read in the authors' public code, not copied |
 | `drl2/drq_kp.py`, `configs/drq_kp.yaml`, `configs/drq_kp_ssl.yaml`, `configs/drq_kp_inv.yaml`, `configs/drq_kp_inv_cov.yaml` | written by AI agent | keypoint extension; the idea (find the important parts, use their position and past, then build features) is the students' |
 | `analysis/keypoint_view.py` | written by AI agent | keypoints drawn on frames, share of keypoints on the body |
 | `analysis/heatmap_view.py` | written by AI agent | softmax heatmaps of the keypoint encoder, share of heat on the body |

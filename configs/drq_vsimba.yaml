@@ -1,0 +1,16 @@
+# DrQ with the network of V-Simba (Kim et al. 2026, arXiv:2608.07870), drl2/drq_vsimba.py. Network and weight decay only;
+# everything above the line is drq.yaml, and lr, batch size, losses and target networks stay DrQ's (base.yaml).
+# base.yaml's num_conv_layers, num_filters, feature_dim, hidden_dim and conv_init are not used here.
+obs_type: pixels
+pad: 4
+drq_K: 2
+drq_M: 2
+# --- network [V-Simba Table 2] ---
+vs_channels: 32
+vs_encoder_blocks: 2
+vs_actor_dim: 128
+vs_actor_blocks: 1
+vs_critic_dim: 512
+vs_critic_blocks: 2
+vs_action_dim: 128            # size of the action embedding
+weight_decay: 1.0e-2          # AdamW [V-Simba Table 2]. Theirs acts with lr 1e-4, ours with 1e-3

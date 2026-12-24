@@ -54,13 +54,12 @@ class SACAgent:
             assert cfg["obs_type"] == "state", "normalize_obs is for state observations"
             self.obs_norm = RunningNorm(obs_shape, device)
 
-        self.critic = Critic(make_encoder(cfg, obs_shape), action_dim, cfg["hidden_dim"]).to(device)
+        self.critic = self.build_critic(obs_shape, action_dim).to(device)
         # Target critic: a slowly moving copy used only to build the TD target y (stabilises learning).
         self.critic_target = copy.deepcopy(self.critic)
         self.critic_target.requires_grad_(False)
 
-        self.actor = Actor(make_encoder(cfg, obs_shape), action_dim, cfg["hidden_dim"],
-                           cfg["log_std_min"], cfg["log_std_max"]).to(device)
+        self.actor = self.build_actor(obs_shape, action_dim).to(device)
         # Pixel methods: the actor uses the critic's conv weights (tied, SAC-AE sec. 6) but does
         # not train them (detach_encoder=True in the actor loss). No-op for state SAC.
         self.actor.encoder.copy_conv_weights_from(self.critic.encoder)
@@ -73,10 +72,21 @@ class SACAgent:
 
         # The actor's parameter list includes the tied conv weights, but they never receive actor
         # gradients (detached), so actor_opt never changes them; only critic_opt does.
-        self.actor_opt = torch.optim.Adam(self.actor.parameters(), lr=cfg["lr"])
-        self.critic_opt = torch.optim.Adam(self.critic.parameters(), lr=cfg["lr"])
+        self.actor_opt = self.build_optimizer(self.actor.parameters())
+        self.critic_opt = self.build_optimizer(self.critic.parameters())
         self.alpha_opt = torch.optim.Adam([self.log_alpha], lr=cfg["alpha_lr"], betas=(cfg["alpha_beta1"], 0.999))
         self.train()
+
+    # Hooks: drq_vsimba replaces the networks and the optimiser.
+    def build_critic(self, obs_shape, action_dim):
+        return Critic(make_encoder(self.cfg, obs_shape), action_dim, self.cfg["hidden_dim"])
+
+    def build_actor(self, obs_shape, action_dim):
+        return Actor(make_encoder(self.cfg, obs_shape), action_dim, self.cfg["hidden_dim"],
+                     self.cfg["log_std_min"], self.cfg["log_std_max"])
+
+    def build_optimizer(self, params):
+        return torch.optim.Adam(params, lr=self.cfg["lr"])
 
     @property
     def alpha(self):
@@ -218,6 +228,9 @@ def make_agent(cfg, obs_shape, action_shape, device):
     if cfg["method"] == "drq_mlr":
         from drl2.drq_mlr import DrQMLRAgent
         return DrQMLRAgent(obs_shape, action_shape, cfg, device)
+    if cfg["method"] == "drq_vsimba":
+        from drl2.drq_vsimba import DrQVSimbaAgent
+        return DrQVSimbaAgent(obs_shape, action_shape, cfg, device)
     if cfg["method"] == "curl":
         from drl2.curl import CURLAgent
         return CURLAgent(obs_shape, action_shape, cfg, device)
