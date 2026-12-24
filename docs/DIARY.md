@@ -642,3 +642,22 @@ Starts from zero (the 20k run cannot be resumed). Only `lr` differs from the fin
 - Return at 100k above 450 (DrQ's best seed): run seeds 2 and 3, a clear win is still possible. At or below 450: stop with this network, because three
   seeds could then no longer show by our rule that it beats DrQ. Below 280 would be a hint that it is worse, not a result.
 - The difference to 310 is one seed against one seed. DrQ's own seeds differ by 170, so a smaller difference says nothing about the learning rate.
+
+### Result of `drq_vsimba` with lr 1e-4, 100k steps, seed 1
+
+2026-12-24, 20:44-21:47 (1 h 03 min), exit 0, commit 73598ed. One seed.
+
+| cheetah-run | 50k | 60k | 70k | 80k | 90k | **100k** | mean of the ten evaluations |
+|---|---|---|---|---|---|---|---|
+| **lr 1e-4** | 117 | 183 | 190 | 96 | 205 | **249** | 108 |
+| lr 1e-3 | 209 | 192 | 305 | 315 | 331 | 310 | 178 |
+| DrQ, mean of 3 seeds | 197 | 233 | 261 | 310 | 330 | 351 | 185 |
+
+- By the rule: 249 is not above 450, so **stop with this network**. It is also below 280, DrQ's lowest seed: a hint that it is worse, not a result.
+- Lower than lr 1e-3 at every evaluation from 40k on, but this is one seed against one seed (difference 61 at 100k, DrQ's own seeds differ by 170).
+- **The healthier start did not lead to a higher return.** Avoiding the early Q jump was not what held the network back here. Slower learning with the lower
+  rate is a possible reason, not tested.
+- Uneven between episodes: at 100k from 50 to 354 (std 107); std 72-107 from 70k on.
+- **Correction on speed:** this run did 26 env steps/s, the lr 1e-3 run and the 20k test 13, with the same code. In between the PC was restarted, which removed the
+  stuck profiling process. So that process probably halved the speed; "speed was normal" in the entry of the lr 1e-3 run is wrong, and so may be the 0.31 s per
+  step measured before it. A V-Simba run costs about 1.1 h, not 2.1 h. The returns are not affected: the first logged values of the 20k and the 100k run are identical.
