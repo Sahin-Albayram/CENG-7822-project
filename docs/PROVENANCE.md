@@ -33,6 +33,7 @@ appendix tables are read for hyper-parameters only; each value's source is noted
 | `analysis/heatmap_view.py` | written by AI agent | softmax heatmaps of the keypoint encoder, share of heat on the body |
 | `analysis/mask_check.py` | written by AI agent | do the features survive when half of the image is hidden? (DrQ, cutout, masking prediction) |
 | `analysis/inverse_check.py` | written by AI agent | does the action predictor of `drq_kp_inv` use the motion, or guess the policy? |
+| `analysis/variant_figures.py` | written by AI agent | figures about the variants: State SAC settings, keypoints, augmentations, V-Simba diagram and learning rate |
 | `analysis/variants_plot.py` | written by AI agent | cheetah curves of Pixel SAC, DrQ and all DrQ variants we tried |
 | `analysis/shift_check.py` | written by AI agent | how much a small image shift changes the value of each trained critic |
 | `analysis/spread_check.py` | written by AI agent | can joint angles and velocities be read better with the covariance / peak height of the heatmaps? |
