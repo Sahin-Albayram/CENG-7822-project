@@ -3,6 +3,7 @@
   state_sac_cheetah    State SAC (three settings) against DrQ
   keypoints_variants   learning curves of the four keypoint versions; heatmap weight and keypoints on the robot
   augmentation_views   one observation after the shift, the cutout and the masking of drq_mlr
+  variants_overview    diagram of the agent: which part each variant changes
   vsimba_network       diagram of the DrQ network and the network of drq_vsimba, with parameter counts
   vsimba_lr            the learning-rate problem of drq_vsimba
   variants_vs_drq      every variant against DrQ
@@ -162,6 +163,49 @@ def network():
     save(fig, "vsimba_network")
 
 
+def overview():
+    V = "#7a4fb5"
+    fig, ax = plt.subplots(figsize=(9.4, 5.5))
+    ax.set(xlim=(0, 100), ylim=(0, 62)); ax.axis("off")
+
+    def box(x, y, w, h, text, c, fs=7.6, ls="-"):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.8", fc=c + "22", ec=c, lw=1.2, ls=ls))
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, color=INK, linespacing=1.3)
+
+    def chip(x, y, w, n, text, h=4.6):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.8", fc="white", ec=V, lw=1.2))
+        ax.text(x + 2.2, y + h / 2, str(n), ha="center", va="center", fontsize=7.4, color="white", weight="bold",
+                bbox=dict(boxstyle="circle,pad=0.22", fc=V, ec=V))
+        ax.text(x + 4.6, y + h / 2, text, va="center", fontsize=7.2, color=INK, linespacing=1.2)
+
+    def arrow(x0, y0, x1, y1, c="#666", ls="-"):
+        ax.annotate("", (x1, y1), (x0, y0), arrowprops=dict(arrowstyle="-|>", color=c, lw=1.1, ls=ls, shrinkA=0, shrinkB=0))
+
+    link = lambda x, y0, y1: ax.plot([x, x], [y0, y1], color=V, lw=1.1, ls=":")
+    # the agent
+    box(0.5, 27, 10, 11, "3 frames\n9×84×84", GREY)
+    box(16, 27, 19, 11, "Augmentation\nrandom shift\n$K=M=2$ views", GREY)
+    box(41, 27, 19, 11, "Encoder\n4 conv layers\nfc → 50 numbers", BLUE)
+    box(74, 34, 25, 7, "Critic: 2 × Q", ORANGE); box(74, 24, 25, 7, "Actor: policy $\\pi$", GREEN)
+    box(41, 8, 19, 10, "Prediction head\n(decoder)\nonly in training", GREY, ls="--")
+    arrow(10.5, 32.5, 16, 32.5); arrow(35, 32.5, 41, 32.5); arrow(60, 33.5, 74, 37.5); arrow(60, 31.5, 74, 27.5); arrow(50.5, 27, 50.5, 18, ls="--")
+    ax.text(66, 37.6, "critic loss\ntrains encoder", fontsize=6.6, color=INK, ha="center", va="bottom")
+    ax.text(66, 27.2, "no gradient\nto encoder", fontsize=6.6, color=INK, ha="center", va="top")
+    ax.text(51.5, 22.5, "additional loss trains encoder", fontsize=6.6, color=INK, va="center")
+    # the variants
+    link(25.5, 38, 43); chip(13, 48.6, 25, 5, "Shift only: $K=M=1$"); chip(13, 43, 25, 6, "Cutout: + black box")
+    link(50.5, 38, 43); chip(41, 48.6, 29, 1, "Keypoints: 16 points"); chip(41, 43, 29, 4, "+ spread of heatmaps (with 3)")
+    chip(41, 56, 58, 8, "V-Simba network: replaces encoder, critic and actor")
+    link(72, 43.5, 56); ax.plot([72, 72, 74], [43.5, 39, 39], color=V, lw=1.1, ls=":"); ax.plot([72, 72, 74], [39, 29, 29], color=V, lw=1.1, ls=":")
+    ax.plot([41, 39, 39, 41], [58.3, 58.3, 36, 36], color=V, lw=1.1, ls=":")
+    ax.plot([60, 64], [13, 13], color=V, lw=1.1, ls=":")
+    chip(64, 15.2, 35, 2, "Image-change loss: next frame − frame"); chip(64, 9.6, 35, 3, "Action loss: which action was taken")
+    chip(64, 4, 35, 7, "Masking prediction: hidden features")
+    link(25.5, 18.5, 27); chip(8, 12, 31, 7, "Masking prediction: hides half\nof the cells, for its loss only", h=6.5)
+    ax.text(0.5, 2.5, "Solid boxes: DrQ.   Dashed box: added by variants 2, 3, 4 and 7.   Purple: our variants.", fontsize=7.2, color=INK, va="center")
+    save(fig, "variants_overview")
+
+
 def learning_rate(R):
     lo = R / "_sensitivity" / "drq_vsimba_lr1e-4_100k" / "drq_vsimba"
     runs = [("DrQ, lr $10^{-3}$", GREY, R / "drq"), ("V-Simba network, lr $10^{-3}$", ORANGE, R / "drq_vsimba"), ("V-Simba network, lr $10^{-4}$", BLUE, lo)]
@@ -221,4 +265,4 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--runs", default=DEFAULT_RUNS)
     R = Path(p.parse_args().runs)
-    state_sac(R); keypoints(R); views(); network(); learning_rate(R); all_variants(R)
+    state_sac(R); keypoints(R); views(); overview(); network(); learning_rate(R); all_variants(R)
